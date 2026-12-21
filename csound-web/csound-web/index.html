@@ -190,7 +190,7 @@ function todos(){const out=[],s=ST(),T=today();const add=(when,tag,title,sub,act
   /* 행사 준비 단계 */
   const steps=upcomingSteps().filter(x=>diff(x.due)<=21);const per={};
   steps.forEach(x=>{const n=diff(x.due);const when=n<0?'now':n<=7?'week':'soon';per[x.e.id+when]=(per[x.e.id+when]||0)+1;if(per[x.e.id+when]>3)return;
-    add(when,x.e.type==='정기공연'||x.e.type==='버스킹/야외공연'?'공연':'회장단',esc(short(x.l)),`${esc(x.e.title)} · ${mds(x.due)} ${until(x.due)}`,[B('완료','stepQ',{id:x.e.id,k:x.k,op:'done'},'sm pri'),B('1주 미루기','stepQ',{id:x.e.id,k:x.k,op:'later'}),B('해당 없음','stepQ',{id:x.e.id,k:x.k,op:'skip'},'sm x')],x.due)});
+    add(when,x.e.type==='정기공연'||x.e.type==='버스킹/야외공연'?'공연':'회장단',esc(short(x.l)),`${esc(x.e.title)} · ${mds(x.due)} ${until(x.due)}`,[helpOf(x.k)&&B('방법·보낼 글','stepHelp',{id:x.e.id,k:x.k},'sm pri'),B('완료','stepQ',{id:x.e.id,k:x.k,op:'done'},'sm '+(helpOf(x.k)?'ghost':'pri')),B('1주 미루기','stepQ',{id:x.e.id,k:x.k,op:'later'}),B('해당 없음','stepQ',{id:x.e.id,k:x.k,op:'skip'},'sm x')].filter(Boolean),x.due)});
   Object.entries(per).forEach(([k,n])=>{if(n>3){const e=S.events.find(e=>k.startsWith(e.id));const when=k.slice(e.id.length);add(when,'회장단',`${esc(e.title)} 준비 단계 ${n-3}개 더`,'회장단 탭에서 한 번에 보고 날짜를 고칠 수 있어요.',[B('모두 보기','go',{v:'pres',sub:'ev'})])}});
   /* 공연 채널표 */
   S.events.filter(e=>/공연|버스킹|소발표회/.test(e.type)&&diff(e.date)>=0&&diff(e.date)<=21&&!S.patches.some(p=>p.eventId===e.id)).forEach(e=>add(diff(e.date)<=7?'week':'soon','기술부',`${esc(e.title)} 채널표 만들기`,`공연 ${mds(e.date)} ${until(e.date)}. 지난 공연 표를 복사하면 바뀐 줄만 고치면 돼요.`,[B('채널표 만들기','ptGo',{id:e.id},'sm pri')]));
@@ -262,7 +262,7 @@ A.brief=()=>{const T=today(),E=addD(T,6),L=todos().filter(t=>t.when!=='soon');co
 /* 홈 버튼 동작 */
 A.go=d=>{if(d.sub)SUB[d.v]=d.sub;if(location.hash!=='#'+d.v)location.hash=d.v;else{scrollTo(0,0);draw()}};
 A.goMeet=async d=>{const id=await ensureMeet(d.d);sel.meet=id;SUB.fin='att';A.go({v:'fin'})};
-A.stepQ=d=>{const e=get('events',d.id);if(!e)return;const st=evSteps(e).find(x=>x.k===d.k);if(!st)return;
+A.stepQ=d=>{if(dlg.open)dlg.close();const e=get('events',d.id);if(!e)return;const st=evSteps(e).find(x=>x.k===d.k);if(!st)return;
   if(d.op==='done'){patch('events',e.id,{done:{[d.k]:true}});toast(`"${short(st.l)}" 완료했어요.`)}
   else if(d.op==='later'){const nd=addD(st.due<today()?today():st.due,7);if(st.custom)put('events',e.id,{...e,extra:(e.extra||[]).map(x=>x.k===d.k?{...x,due:nd}:x)});else patch('events',e.id,{dues:{[d.k]:nd}});toast(`${mds(nd)}로 미뤘어요.`)}
   else{if(st.custom)put('events',e.id,{...e,extra:(e.extra||[]).filter(x=>x.k!==d.k)});else patch('events',e.id,{hide:{[d.k]:true}});toast('목록에서 뺐어요. 회장단 탭에서 되살릴 수 있어요.')}};
@@ -292,11 +292,61 @@ function stepsFor(t){return [...(PREP[t]||[]),...(t==='신입생 모집'?[]:admi
 function adminFor(t){if(t==='총회/신구대')return STEPS.meet;if(t==='학기말')return STEPS.term;let a=[...STEPS.perf];if(t==='버스킹/야외공연'||t==='신입생 소발표회')a=a.concat(STEPS.out);if(t==='학교 행사 공연')a=a.concat(STEPS.school);if(t==='외부 공연')a=a.filter(x=>x[0]!=='plan'&&x[0]!=='result');return a.sort((x,y)=>x[2]-y[2])}
 function evSteps(e){return stepsFor(e.type).filter(([k])=>!e.hide?.[k]).map(([k,l,o])=>({e,k,l:e.labels?.[k]||l,due:e.dues?.[k]||addD(e.date,o),done:!!e.done?.[k],moved:!!e.dues?.[k]})).concat((e.extra||[]).map(x=>({e,k:x.k,l:x.l,due:x.due||e.date,done:!!e.done?.[x.k],custom:true}))).sort((a,b)=>a.due.localeCompare(b.due))}
 function upcomingSteps(){return S.events.filter(e=>e.date>=addD(today(),-14)).flatMap(evSteps).filter(s=>!s.done).sort((a,b)=>a.due.localeCompare(b.due))}
-const stepRow=s=>`<label class="it ${s.done?'done':''} ${!s.done&&s.due<today()?'late':''}"><input type="checkbox" data-c="stepDone" data-id="${esc(s.e.id)}" data-k="${s.k}" ${s.done?'checked':''}><span><span class="et"><b>${esc(s.e.title)}</b> · </span>${esc(s.l)}</span><span class="due"><input type="date" aria-label="마감일" value="${esc(s.due)}" data-c="stepDue" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" ${s.custom?'data-custom="1"':''}><span class="chip ${!s.done&&s.due<today()?'bad':diff(s.due)<=7&&!s.done?'acc':''}">${s.done?'완료':dday(s.due)}</span></span><button class="x" data-a="stepEdit" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" aria-label="단계 고치기">고치기</button></label>`;
+const stepRow=s=>`<label class="it ${s.done?'done':''} ${!s.done&&s.due<today()?'late':''}"><input type="checkbox" data-c="stepDone" data-id="${esc(s.e.id)}" data-k="${s.k}" ${s.done?'checked':''}><span><span class="et"><b>${esc(s.e.title)}</b> · </span>${esc(s.l)}</span><span class="due"><input type="date" aria-label="마감일" value="${esc(s.due)}" data-c="stepDue" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" ${s.custom?'data-custom="1"':''}><span class="chip ${!s.done&&s.due<today()?'bad':diff(s.due)<=7&&!s.done?'acc':''}">${s.done?'완료':dday(s.due)}</span></span>${helpOf(s.k)?`<button class="x hb" data-a="stepHelp" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}">방법</button>`:''}<button class="x" data-a="stepEdit" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" aria-label="단계 고치기">고치기</button></label>`;
+/* ---------- 인수인계 메모를 업무 단계에 연결 ----------
+ * 메모(회장단 > 연락처·메모)에 적힌 연락처·대여·지원금 정보를 단계별 "방법" 창에서 꺼내 보여주고,
+ * 보낼 글 초안과 명단을 만들어요. 연락처는 코드에 넣지 않고 메모에서 읽어요. */
+const memoText=()=>String((get('config','pres')||{}).memo||'');
+const memoLines=re=>memoText().split('\n').map(l=>l.replace(/^\s*[-•·]\s*/,'').trim()).filter(l=>l&&!/^\[.*\]$/.test(l)&&re.test(l));
+function linkify(t){return esc(t).replace(/https:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\b0\d{1,2}-\d{3,4}-\d{4}\b/g,p=>`<a class="tel" href="tel:${p.replace(/-/g,'')}">📞 ${p}</a>`).replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,m=>`<a href="mailto:${m}">✉️ ${m}</a>`)}
+const prez=()=>{const m=mem().find(x=>/^회장$/.test(x.role||''))||mem().find(x=>/회장/.test(x.role||'')&&!/부회장/.test(x.role||''));return m?m.name:'○○○'};
+const SUPPORT_START='03-15';
+function supportNote(e){const poster=/정기공연|버스킹|학교 행사/.test(e.type),amt=poster?'20만원':'10만원';const early=e.date.slice(5)<SUPPORT_START&&e.date.slice(5)>='01-01';
+  return `${poster?'포스터가 있는 공연이라 결과보고서를 내면':'포스터 없는 공연이라 계획서 + 결과보고서를 모두 내면'} 지원금 <b>${amt}</b>이에요.${early?` <b style="color:var(--bad)">다만 ${mds(e.date)}는 경비 지원사업이 시작되는 3월 중순 전이라 지원이 어려울 수 있어요.</b> 지원 여부를 복지과에 먼저 물어보세요.`:''}`}
+const rosterText=(withSid)=>meetRoster().map((m,i)=>`${i+1}. ${m.gen?m.gen+'기 ':''}${m.name}${withSid?` / 학과: / 학번: ${m.sid||'(미등록)'}`:''}`).join('\n');
+/* 단계별 방법: how(순서), memo(메모에서 찾을 줄), drafts(보낼 글) */
+const HELP={
+ venue:{t:'공연 장소 대여',how:['공연 날짜를 최소 한 달 전에 확정해요.','정기공연은 대학극장, 외부 공연은 공연장, 신소·버스킹은 광장이에요.','대여 서류와 결재 순서는 아래 메모를 따라요.'],memo:/대학극장|광장|대여|총무과/},
+ reh:{t:'리허설 장소 대여',how:['타임트리에서 소극장이 비는 날을 확인해요.','총동연실에 가서 허가원을 쓰고 결재받아요. 한 달 전에, 보통 3번 잡아요.','소극장이 안 되면 2·3층 전시실도 돼요.'],memo:/소극장|타임트리|timetr/},
+ promo:{t:'총동연 인스타 홍보 요청',how:['포스터를 먼저 준비해요.','분과장님께 홍보 요청 카톡을 보내요.','우리 인스타에도 같은 날 올려요.'],drafts:e=>[['분과장님께 홍보 요청',`안녕하세요 분과장님! 밴드동아리 ${ST().club} 회장 ${prez()}입니다.\n${md(e.date)}${e.place?' '+e.place+'에서':''} "${e.title}" 공연이 있어 총동연 인스타그램 홍보를 부탁드리고 싶습니다.\n포스터 이미지 함께 보내드립니다. 감사합니다🙏`]]},
+ plan:{t:'행사계획서 결재',how:['계획서를 써서 총동연실에서 도장을 받아요. 상주 시간은 총동연 인스타에서 확인해요.','도장 받은 계획서를 학생복지과에 내요. 업무시간에만 연락해요.','결재는 낮은 곳 → 높은 곳 순서예요 (총동연 → 복지과).'],memo:/복지과|총동연실|주무관/,extra:e=>supportNote(e)},
+ result:{t:'행사결과보고서 제출',how:['포스터 사본, 영수증, 실물 사진, 단체사진을 모아요.','결과보고서를 써서 복지과에 내요.','지원금이 들어오면 장부에 수입으로 적어요.'],memo:/복지과|주무관|지원금|20만|10만/,extra:e=>supportNote(e)},
+ power:{t:'광장 사용 신청·전기',how:['광장 영역(A~E)과 위치를 정해요.','사용 신청서 + 사용자 명단(학과·학번)을 메일로 보내면 총무과가 확인 후 사인해요.','시설팀에 전기 사용을 연락해요 (보통 쪽문 쪽).','대여 시간에 장비 설치 시간도 넣어요.'],memo:/광장|총무과|시설/,drafts:e=>[['사용자 명단 (메일 첨부용)',`${e.title} 광장 사용자 명단 (${md(e.date)})\n\n${rosterText(true)}\n\n※ 학과 칸은 채워서 보내주세요. 실제 참여 인원만 남기세요.`]]},
+ op:{t:'학교 행사 제출 서류',how:['공연 순서를 정해요.','오퍼레이팅시트, 리허설·공연 시간 시트를 내요.']},
+ room:{t:'강의실 예약',how:['강의실은 한 달에 최대 5번까지 예약돼요. 이번 달에 몇 번 썼는지 먼저 세요.','회의 날짜가 정해지면 바로 예약해요.'],memo:/강의실/},
+ vote:{t:'참여 투표',drafts:e=>[['참여 투표 공지',`📢 ${e.title} 참여 투표입니다!\n\n📅 ${md(e.date)}${e.place?'\n📍 '+e.place:''}\n\n카톡 투표에 참석 여부 꼭 체크해주세요. 불참이면 사유도 같이 남겨주세요🙏`]]},
+ mins:{t:'회의록 공유',how:['회의록 탭에서 녹음 글을 정리해 저장하고 복사해 올려요.']},
+ rep:{t:'학기말 활동보고서',how:['활동보고서(서면)를 제출해요.','활동명단도 같이 내요 (유선 가능).'],drafts:()=>[['활동명단',`${ST().club} 활동명단\n\n${rosterText(false)}`]]},
+ list:{t:'활동명단 제출',drafts:()=>[['활동명단',`${ST().club} 활동명단\n\n${rosterText(false)}`]]},
+ 'n-survey':{t:'활동 인원 조사',drafts:e=>[['활동 인원 조사 공지',`📋 다음 학기 활동 인원 조사입니다!\n\n다음 학기에 활동 / 휴동 / 휴학 중 어떻게 하실지 투표 부탁드립니다.\n휴동은 학기 중 공연·주회·총회 참여 권리를 포기하는 거예요.\n\n${e.title} 준비를 위해 빠른 응답 부탁드려요🙏`]]},
+ 'n-recruit':{t:'신소 참가 인원 모집',drafts:e=>[['참가 모집 공지',`🎸 ${e.title} 참가 인원 모집합니다!\n\n📅 공연: ${md(e.date)}${e.place?' · '+e.place:''}\n\n참가하실 분은 하고 싶은 세션과 함께 투표/댓글 남겨주세요. 팀 구성은 모집 끝나고 공지할게요!`]]},
+ 'n-date':{t:'날짜 확정 · 분과장 보고',drafts:e=>[['분과장님께 보고',`안녕하세요 분과장님! 밴드동아리 ${ST().club} 회장 ${prez()}입니다.\n${e.title} 날짜가 ${md(e.date)}${e.place?', 장소는 '+e.place:''}로 확정되어 말씀드립니다. 감사합니다!`]]},
+ 'n-reh':{t:'소극장 리허설 대여',how:['타임트리에서 빈 날을 확인해요.','총동연실에 가서 허가원으로 2~3회 잡아요.'],memo:/소극장|타임트리|timetr/},
+ 'n-fund':{t:'지원금 확인',extra:e=>supportNote(e),memo:/지원금|지원사업|20만|10만/},
+ 'p-free':{t:'공강시간표 받기',drafts:e=>[['공강시간표 요청',`📅 ${e.title} 연습 일정을 짜기 위해 공강시간표를 받습니다!\n\n에브리타임 시간표 캡처를 ${mds(addD(today(),5))}까지 저에게 보내주세요. 기한 꼭 지켜주세요🙏`]]},
+ 'p-vote':{t:'버스킹 참여 투표',drafts:e=>[['참여 투표 공지',`🎤 ${e.title} 참여 투표입니다!\n\n📅 ${md(e.date)}${e.place?'\n📍 '+e.place:''}\n\n참여하실 분은 투표 부탁드려요. 셋리스트는 단체방에서 같이 정해요!`]]},
+ 'r-room':{t:'오디션 강의실 대여',how:['강의실은 한 달 최대 5회예요. 오디션이 4차까지 가면 모자랄 수 있으니 미리 세어요.'],memo:/강의실/},
+};
+const helpOf=k=>HELP[k]||null;
+A.stepHelp=d=>{const e=get('events',d.id);if(!e)return;const st=evSteps(e).find(x=>x.k===d.k);const h=helpOf(d.k);if(!st||!h)return;
+  const ml=h.memo?memoLines(h.memo):[];const dr=h.drafts?h.drafts(e):[];
+  info(`${short(st.l)}`,`<p class="mute">${esc(e.title)} · 마감 ${mds(st.due)} ${until(st.due)}</p>
+   ${h.extra?`<div class="note" style="margin:8px 0">${h.extra(e)}</div>`:''}
+   ${h.how?`<h4>순서</h4><ol class="steps">${h.how.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}
+   ${ml.length?`<h4>인수인계 메모에서</h4><ul class="steps memo">${ml.map(l=>`<li>${linkify(l)}</li>`).join('')}</ul>`:''}
+   ${dr.length?`<h4>보낼 글</h4>${dr.map(([t],i)=>`<button class="sm pri" data-a="helpCopy" data-id="${esc(e.id)}" data-k="${esc(d.k)}" data-i="${i}" style="margin:0 6px 6px 0">${esc(t)} 복사</button>`).join('')}`:''}
+   <div class="row" style="margin-top:12px"><button class="ghost sm" data-a="stepQ" data-id="${esc(e.id)}" data-k="${esc(d.k)}" data-op="done">이 단계 완료</button></div>`)};
+A.helpCopy=d=>{const e=get('events',d.id);const x=helpOf(d.k).drafts(e)[+d.i];notice(x[0],x[1])};
 V.pres=()=>{
-  const sb=subBar('pres',[['ev','행사·결재 일정'],['memo','인수인계 메모'],['job','회장 업무']]);
-  if(SUB.pres==='memo'){const p=get('config','pres')||{};return sb+`<h1>인수인계 메모</h1><p class="mute">연락처, 회칙 기준, 다음 회장에게 넘길 내용을 적어두는 곳이에요. 임원단 모두가 봐요.</p>
-   <textarea id="presMemo" style="min-height:420px">${esc(p.memo||'')}</textarea><div class="row end" style="margin-top:8px"><button class="pri" data-a="presSave">저장</button></div>`}
+  const sb=subBar('pres',[['ev','행사·결재 일정'],['job','회장 업무 가이드'],['memo','연락처·메모']]);
+  if(SUB.pres==='memo'){const p=get('config','pres')||{};const tx=String(p.memo||'');
+   if(memoEdit||!tx.trim())return sb+`<h1>연락처·인수인계 메모</h1><p class="mute">[연락처], [대여], [지원금]처럼 대괄호 제목으로 묶어 적으면 카드로 보여요. 전화번호·메일·링크는 누르면 바로 걸리고, 행사 단계의 "방법" 창에도 관련 줄이 자동으로 떠요.</p>
+   <textarea id="presMemo" style="min-height:420px">${esc(tx)}</textarea><div class="row end" style="margin-top:8px">${tx.trim()?'<button class="ghost" data-a="memoEdit">취소</button>':''}<button class="pri" data-a="presSave">저장</button></div>`;
+   const secs=[];let cur=null;tx.split('\n').forEach(l=>{const h=/^\s*\[(.+)\]\s*$/.exec(l);if(h){cur={t:h[1],ls:[]};secs.push(cur)}else if(l.trim()){if(!cur){cur={t:'메모',ls:[]};secs.push(cur)}cur.ls.push(l.replace(/^\s*[-•·]\s*/,'').trim())}});
+   const ICON={연락처:'📞',대여:'🏛',회칙:'📜','회칙 메모':'📜',지원금:'💰'};
+   return sb+`<div class="row"><h1 class="sp">연락처·인수인계 메모</h1><button class="ghost sm" data-a="memoEdit">고치기</button></div><p class="mute">여기 적힌 연락처와 규칙은 행사 단계의 "방법" 창에 필요한 순간 같이 떠요.</p>
+   <div class="g2" style="margin-top:10px">${secs.map(x=>`<div class="card"><h3>${ICON[x.t]||'📌'} ${esc(x.t)}</h3><ul class="steps memo">${x.ls.map(l=>`<li>${linkify(l)}</li>`).join('')}</ul></div>`).join('')}</div>
+   ${/휴동[^\n]*안 걷/.test(tx)?`<p class="warn" style="margin-top:12px">⚠️ 메모에는 "휴동은 회비 안 걷음"이라고 되어 있는데, 지금 앱의 회비 기준은 "휴동도 걷음"(26년 4월 정리)이에요. 어느 쪽이 맞는지 정해서 메모를 고쳐주세요.</p>`:''}`}
   if(SUB.pres==='job'){const G=(t,items,open)=>`<details class="card guide" ${open?'open':''}><summary>${t}</summary><ol class="steps">${items.map(x=>`<li>${x}</li>`).join('')}</ol></details>`;
    return sb+`<h1>회장 업무 가이드</h1><p class="mute">인수인계서와 인수인계 카톡방 내용을 상황별로 정리했어요. 필요한 상황만 열어 보세요. 행사를 추가하면 아래 단계가 마감일과 함께 자동으로 잡혀요.</p>
    <div class="guides">
@@ -887,7 +937,8 @@ function patchForm(i){const p=clone(get('config','patch')||{rows:[],cables:[]});
 A.chkReset=()=>{CHK={};try{localStorage.removeItem('csound-checks')}catch(e){}draw()};
 A.evAdd=d=>evForm({},!!d.main);A.evEdit=d=>evForm(get('events',d.id));
 function evForm(e={},main){form(e.id?'행사·업무 수정':main?'메인 업무 정하기':'행사 추가',[{k:'title',l:'이름 (예: 27-1 버스킹)',v:e.title},{k:'type',l:'종류',t:'select',o:ETYPES,v:e.type||ETYPES[0]},{k:'term',l:'학기 (예: 27-1)',v:e.term},{k:'date',l:'공연·행사 날짜',t:'date',v:e.date||addD(today(),60)},{k:'start',l:'준비 시작일 (비우면 종류에 맞춰 자동)',t:'date',v:e.start},{k:'place',l:'장소 (비우면 정기=대학극장, 버스킹=광안리 버스킹존)',v:e.place},{k:'note',l:'메모',v:e.note},{k:'main',l:'상단 "지금 준비 중" 띠에 띄우기',t:'check',v:e.id?e.main:(main||true)}],o=>{if(!o.title)return;if(!o.place)o.place=DPLACE[o.type]||'';if(!o.start)o.start=addD(o.date,Math.min(0,...stepsFor(o.type).map(x=>x[2])));put('events',e.id||uid(),{...e,...o,done:e.done||{}})},e.id?{del:()=>del('events',e.id)}:{note:'종류를 고르면 준비 단계와 결재 마감이 자동으로 잡혀요. 행사 날짜를 바꾸면 직접 고치지 않은 단계도 같이 움직여요.'})}
-A.presSave=()=>{const v=$('#presMemo').value;put('config','pres',{...(get('config','pres')||{}),memo:v}).then(()=>toast('저장했어요.'))};
+let memoEdit=false;A.memoEdit=()=>{memoEdit=!memoEdit;draw()};
+A.presSave=()=>{const v=$('#presMemo').value;memoEdit=false;put('config','pres',{...(get('config','pres')||{}),memo:v}).then(()=>{toast('저장했어요.');draw()})};
 A.memAdd=()=>memForm();A.memEdit=d=>memForm(get('members',d.id));
 A.memBulk=()=>form('여러 명 추가',[{k:'list',l:'한 줄에 한 명 (예: 45기 홍길동)',t:'textarea'}],async o=>{let n=0;for(const l of o.list.split('\n')){const m=/^\s*(?:(\d+)\s*기[\s_]*)?(.+?)\s*$/.exec(l);if(!m||!m[2])continue;if(S.members.some(x=>x.name===m[2]))continue;await put('members',uid(),{name:m[2],gen:m[1]?+m[1]:'',status:'활동',senior:false});n++}toast(`${n}명 추가했어요.`)});
 A.cleanGen=()=>{const s=$('#cl_s').value,count=Math.max(1,Math.min(40,+$('#cl_c').value||10));const days=[...document.querySelectorAll('.cl_d')].filter(c=>c.checked).map(c=>+c.value);const size=+$('#cl_n').value,mix=$('#cl_mix').checked,rest=$('#cl_rest').checked;

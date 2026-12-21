@@ -299,3 +299,10 @@ nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)
 .cr.late{border-color:var(--bad)}
 details>summary{cursor:pointer}
 @media(max-width:600px){.cr{grid-template-columns:22px 5.6em 1fr auto;gap:8px;padding:7px 10px}.cr .n{display:none}.cr .w{font-size:15px}}
+/* 단계 방법 창 · 메모 카드 */
+dialog h4{margin:14px 0 6px;font-size:14px;color:var(--mute)}
+dialog .steps{padding-left:20px;margin:0}
+dialog .steps li{margin:5px 0;line-height:1.5}
+.steps.memo{padding-left:18px}.steps.memo li{margin:6px 0;line-height:1.55}
+.steps.memo a.tel{font-weight:700;white-space:nowrap}
+button.x.hb{color:var(--acc2);font-weight:700}
