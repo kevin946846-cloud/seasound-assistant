@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>씨사운드 주회 출석 체크</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="icon" href="/favicon.svg">
+<style>
+main{max-width:560px}
+.meet{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);margin-bottom:8px;font-weight:500}
+.meet.on{border:2px solid var(--acc)}
+.meet b{display:block;font-size:16px}
+.meet small{color:var(--mute)}
+.done{font-size:13px;margin-left:6px}
+</style>
+</head>
+<body>
+<header><div class="hd"><div class="brand"><span class="led on" aria-hidden="true"></span><div><b id="club">씨사운드</b> <small>주회 출석 체크</small></div></div></div><div style="height:14px"></div></header>
+<main id="view"><p class="mute">불러오는 중…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DOW = '일월화수목금토';
+const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const mds = s => { const d = pd(s); return `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ' ' + m + '분' : ''}`; };
+const CATS = ['수업', '알바', '가족일정', '병원', '기타'];
+const LAB = { o: '참석', l: '지각', e: '불참' };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+
+let sb, who = null, info = null;
+const st = { meet: '', s: '', cat: '', r: '', memo: '' };
+const KEY = 'csound-check-who';
+
+async function start() {
+  try {
+    const cfg = await (await fetch('/api/env')).json();
+    sb = createClient(cfg.url, cfg.anon, { auth: { persistSession: false } });
+  } catch (e) { $('#view').innerHTML = '<p>지금은 열 수 없어요. 총무에게 카톡으로 알려주세요.</p>'; return; }
+  try { who = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (who) { if (!(await login(who.name, who.sid, true))) loginView(); } else loginView();
+}
+
+function loginView(msg) {
+  $('#view').innerHTML = `<h1>주회 출석 체크</h1>
+  <p class="mute">이름과 학번으로 들어와요. 못 오거나 늦으면 주회 전날까지 알려주세요.</p>
+  ${msg ? `<p class="note">${esc(msg)}</p>` : ''}
+  <form id="lf" class="card" style="margin-top:12px">
+   <label class="f"><span>이름</span><input id="nm" autocomplete="name" required placeholder="홍길동"></label>
+   <label class="f"><span>학번</span><input id="sid" inputmode="numeric" autocomplete="off" required placeholder="202512345"></label>
+   <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="keep" checked> 이 기기에서 기억하기</label>
+   <div class="row end"><button class="pri" id="lb">들어가기</button></div>
+  </form>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); const b = $('#lb'); b.disabled = true;
+    const ok = await login($('#nm').value.trim(), $('#sid').value.replace(/\D/g, ''), $('#keep').checked);
+    if (!ok) b.disabled = false;
+  };
+}
+
+async function login(name, sid, keep) {
+  const { data, error } = await sb.rpc('member_login', { p_name: name, p_sid: sid });
+  if (error) { loginView(/잠시 후/.test(error.message) ? '여러 번 틀려서 잠깐 막혔어요. 10분 뒤 다시 해주세요.' : '연결이 안 돼요. 잠시 후 다시 해주세요.'); return false; }
+  if (!data?.ok) { localStorage.removeItem(KEY); loginView('이름이나 학번이 명단과 달라요. 계속 안 되면 총무에게 학번 등록을 부탁해 주세요.'); return false; }
+  who = { name, sid }; info = data;
+  if (keep) localStorage.setItem(KEY, JSON.stringify(who)); else localStorage.removeItem(KEY);
+  $('#club').textContent = data.club || '씨사운드';
+  if (!info.meets.some(m => m.id === st.meet)) st.meet = info.meets[0]?.id || '';
+  fill(); draw(); return true;
+}
+
+function fill() {
+  const p = info.resp?.[st.meet];
+  Object.assign(st, p ? { s: p.s, cat: p.cat || '', r: p.r || '', memo: p.memo || '' } : { s: '', cat: '', r: '', memo: '' });
+}
+
+function draw() {
+  const me = info.me || {};
+  const meets = info.meets;
+  const prev = info.resp?.[st.meet];
+  $('#view').innerHTML = `<div class="row"><h1 class="sp" style="margin:0">${esc(me.gen ? me.gen + '기 ' : '')}${esc(me.name)} 님</h1><button class="sm ghost" id="out">나가기</button></div>
+  <p class="mute">사유 분류와 메모는 총무부만 봐요. 공지에는 이름과 분류 정도만 나가요.</p>
+  ${meets.length ? `<h2>주회 고르기</h2>${meets.map(m => {
+    const r = info.resp?.[m.id];
+    return `<button class="meet ${m.id === st.meet ? 'on' : ''}" data-m="${esc(m.id)}"><b>${esc(mds(m.date))} ${esc(m.kind || '주회')}${r ? `<span class="chip ${r.s === 'o' ? 'ok' : r.s === 'l' ? 'acc' : 'bad'} done">${LAB[r.s]} 제출함</span>` : ''}</b><small>${esc(t12(m.time))} · ${esc(m.place || '')}</small></button>`;
+  }).join('')}
+  <div class="card" style="margin-top:6px">
+   <div class="k" style="margin-bottom:4px">출석</div>
+   <div class="att" style="margin-bottom:12px">${['o', 'l', 'e'].map(k => `<button class="${st.s === k ? 'on' : ''}" data-s="${k}" data-v="${k}">${LAB[k]}</button>`).join('')}</div>
+   ${st.s && st.s !== 'o' ? `<div class="k" style="margin-bottom:4px">사유 분류</div>
+   <div class="att" style="margin-bottom:12px">${CATS.map(c => `<button class="${st.cat === c ? 'on' : ''}" data-s="e" data-c="${c}">${c}</button>`).join('')}</div>
+   <label class="f"><span>사유</span><input id="r" maxlength="100" value="${esc(st.r)}" placeholder="예: 전공 수업 보강"></label>
+   <label class="f"><span>총무부에게만 전할 말 (선택)</span><textarea id="memo" maxlength="300" style="min-height:80px" placeholder="공지에는 나가지 않아요">${esc(st.memo)}</textarea></label>` : ''}
+   <div class="row end"><button class="pri" id="send">${prev ? '다시 제출' : '제출'}</button></div>
+   ${prev ? `<p class="note" style="margin-top:10px">제출한 내용: ${esc(LAB[prev.s])}${prev.cat ? ' · ' + esc(prev.cat) : ''}${prev.r ? ' · ' + esc(prev.r) : ''}. 바꾸려면 다시 제출하세요.</p>` : ''}
+  </div>` : '<p class="note" style="margin-top:12px">아직 열린 주회가 없어요. 총무부 공지가 올라오면 다시 들어와 주세요.</p>'}`;
+  $('#out').onclick = () => { localStorage.removeItem(KEY); who = null; info = null; loginView(); };
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.meet = b.dataset.m; fill(); draw(); });
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { keep(); st.s = b.dataset.v; if (st.s === 'o') st.cat = ''; draw(); });
+  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { keep(); st.cat = b.dataset.c; draw(); });
+  const sb2 = $('#send'); if (sb2) sb2.onclick = send;
+}
+function keep() { const r = $('#r'), m = $('#memo'); if (r) st.r = r.value; if (m) st.memo = m.value; }
+
+async function send() {
+  keep();
+  if (!st.s) return toast('참석, 지각, 불참 중에 골라주세요.');
+  if (st.s !== 'o' && !st.cat) return toast('사유 분류를 골라주세요.');
+  if (st.s !== 'o' && !st.r.trim()) return toast('사유를 짧게 적어주세요.');
+  const b = $('#send'); b.disabled = true; b.textContent = '보내는 중…';
+  const { data, error } = await sb.rpc('member_submit', { p_name: who.name, p_sid: who.sid, p_meet: st.meet, p_s: st.s, p_cat: st.cat, p_r: st.r, p_memo: st.memo });
+  if (error || !data?.ok) {
+    b.disabled = false; b.textContent = '제출';
+    return toast(data?.why === 'meet' ? '이미 지난 주회예요. 새로고침해 주세요.' : data?.why === 'login' ? '다시 로그인해 주세요.' : '제출하지 못했어요. 잠시 후 다시 해주세요.');
+  }
+  info.resp = { ...(info.resp || {}), [st.meet]: data.entry };
+  toast('제출했어요. 총무부에 바로 전달됐어요.'); draw();
+}
+start();
+</script>
+</body>
+</html>

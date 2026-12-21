@@ -1,0 +1,11 @@
+{
+  "name": "csound-assistant",
+  "private": true,
+  "type": "module",
+  "description": "씨사운드 임원단 비서 + 부원 출석 체크",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@supabase/supabase-js": "^2.120.1"
+  }
+}
