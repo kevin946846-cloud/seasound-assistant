@@ -1,5 +1,6 @@
 /* 씨사운드 비서: Supabase 연결부
- * 앱 본문(index.html)은 claude.use('db' | 'user' | 'sample' | 'dictation') 로 저장소, 로그인, AI, 받아쓰기를 불러요.
+ * 앱 본문(index.html)은 claude.use('db' | 'user' | 'sample' | 'dictation') 로 저장소, 사용자, AI, 받아쓰기를 불러요.
+ * 지금은 로그인 없이 누구나 임원 화면을 써요 (supabase/no-login.sql 과 짝).
  * 이 파일이 그 네 가지를 Supabase, Vercel 함수(/api/ai), 브라우저 음성 인식으로 이어 줘요.
  */
 (function () {
@@ -16,12 +17,12 @@
       const [{ createClient }, cfg] = await Promise.all([
         import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'), env()]);
       if (!cfg.url || !cfg.anon) throw new Error('Supabase 환경변수가 비어 있어요 (SUPABASE_URL, SUPABASE_ANON_KEY).');
-      return createClient(cfg.url, cfg.anon, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+      return createClient(cfg.url, cfg.anon, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
     })();
     return sbP;
   }
 
-  /* ---------- 로그인 화면 ---------- */
+  /* ---------- 연결 (지금은 로그인 없이 바로 열려요) ---------- */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function gate(html) {
     let g = document.getElementById('gate');
@@ -33,62 +34,15 @@
     g.innerHTML = `<div class="card" style="max-width:420px;width:100%">${html}</div>`;
     return g;
   }
-  function closeGate() { document.getElementById('gate')?.remove(); }
-
-  function loginForm(msg) {
-    const g = gate(`<h2 style="margin-top:0">씨사운드 임원 로그인</h2>
-      <p class="mute">임원으로 등록된 이메일을 넣으면 로그인 링크가 와요. 메일의 링크를 이 기기에서 눌러주세요.</p>
-      ${msg ? `<p class="note">${esc(msg)}</p>` : ''}
-      <form id="gfm"><label class="f"><span>이메일</span><input id="gem" type="email" autocomplete="email" required placeholder="name@example.com"></label>
-      <div class="row end"><button class="pri" id="gbtn">로그인 링크 받기</button></div></form>
-      <p class="mute" style="margin-top:14px">부원이라면 <a href="/check">출석 체크 페이지</a>로 가주세요.</p>`);
-    g.querySelector('#gfm').onsubmit = async e => {
-      e.preventDefault();
-      const email = g.querySelector('#gem').value.trim().toLowerCase(); const b = g.querySelector('#gbtn');
-      b.disabled = true; b.textContent = '보내는 중…';
-      try {
-        const c = await sb();
-        const { error } = await c.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + '/', shouldCreateUser: true } });
-        if (error) throw error;
-        gate(`<h2 style="margin-top:0">메일을 확인해 주세요</h2><p>${esc(email)} 로 로그인 링크를 보냈어요. 링크를 누르면 이 화면이 자동으로 열려요.</p><p class="mute">메일이 안 오면 스팸함을 보거나 1분 뒤 다시 해주세요.</p><div class="row end"><button class="ghost" id="gback">다시 입력</button></div>`).querySelector('#gback').onclick = () => loginForm();
-      } catch (err) {
-        b.disabled = false; b.textContent = '로그인 링크 받기';
-        loginForm(/rate|seconds/i.test(err?.message || '') ? '잠시 후 다시 보내주세요 (메일은 1분에 한 번).' : '보내지 못했어요: ' + (err?.message || err));
-      }
-    };
-  }
 
   function session() {
     if (!sessionP) sessionP = (async () => {
       let c;
       try { c = await sb(); } catch (e) { gate(`<h2 style="margin-top:0">설정이 필요해요</h2><p>${esc(e.message)}</p><p class="mute">README 의 Vercel 환경변수 단계를 확인해 주세요.</p>`); throw e; }
-      let { data: { session: s } } = await c.auth.getSession();
-      if (!s) {
-        loginForm();
-        s = await new Promise(res => {
-          const { data: sub } = c.auth.onAuthStateChange((_ev, ss) => { if (ss) { sub.subscription.unsubscribe(); res(ss); } });
-        });
-      }
-      const { data: ok, error } = await c.rpc('is_officer');
-      if (error || !ok) {
-        const g = gate(`<h2 style="margin-top:0">임원 등록이 필요해요</h2><p>${esc(s.user.email)} 은(는) 아직 임원 목록에 없어요. 회장이나 이미 등록된 임원에게 설정 > 임원 계정에 이 이메일을 넣어 달라고 해주세요.</p><div class="row end"><button class="ghost" id="gout">다른 이메일로 로그인</button></div>`);
-        g.querySelector('#gout').onclick = async () => { await c.auth.signOut(); location.reload(); };
-        await new Promise(() => {});
-      }
-      officerOK = true; closeGate(); addAccountBar(c, s);
-      if (location.hash.includes('access_token') || location.search.includes('code=')) history.replaceState(null, '', location.pathname);
-      return { c, s };
+      officerOK = true;
+      return { c, s: null };
     })();
     return sessionP;
-  }
-
-  function addAccountBar(c, s) {
-    const hd = document.querySelector('.hd'); if (!hd || document.getElementById('acct')) return;
-    const d = document.createElement('div'); d.id = 'acct';
-    d.style.cssText = 'display:flex;gap:8px;align-items:center;font-size:13px;color:#c9ccd3';
-    d.innerHTML = `<span>${esc(s.user.email)}</span><button class="sm ghost" style="color:#e8e8e8;border-color:#3a3e46">로그아웃</button>`;
-    d.querySelector('button').onclick = async () => { await c.auth.signOut(); location.reload(); };
-    hd.appendChild(d);
   }
 
   /* ---------- 저장소: Firestore 모양 그대로 ---------- */
@@ -151,10 +105,9 @@
   function makeSample(c) {
     return {
       async json(prompt, opt = {}) {
-        const { data: { session: s } } = await c.auth.getSession();
         const r = await fetch('/api/ai', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (s?.access_token || '') },
+          headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ prompt, webSearch: !!opt.webSearch }),
         });
         const j = await r.json().catch(() => ({}));
@@ -196,22 +149,13 @@
     };
   }
 
-  /* ---------- 임원 이메일 관리 (설정 화면) ---------- */
-  const officers = {
-    async list() { const { c } = await session(); const { data, error } = await c.from('officer_emails').select('email,note').order('added_at'); if (error) throw err(error); return data; },
-    async add(email, note) { const { c } = await session(); const { error } = await c.from('officer_emails').insert({ email: email.trim().toLowerCase(), note: note || '' }); if (error) throw err(error); },
-    async remove(email) { const { c } = await session(); const { error } = await c.from('officer_emails').delete().eq('email', email); if (error) throw err(error); },
-    async me() { const { s } = await session(); return s.user.email; },
-  };
-
   window.claude = {
     hosted: true,
-    officers,
     async use(name) {
       if (name === 'dictation') return makeDictation();
-      const { c, s } = await session();
+      const { c } = await session();
       if (name === 'db') return makeDb(c);
-      if (name === 'user') return { canEdit: async () => officerOK, id: async () => s.user.id };
+      if (name === 'user') return { canEdit: async () => officerOK, id: async () => null };
       if (name === 'sample') return makeSample(c);
       return null;
     },
