@@ -220,3 +220,63 @@ nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)
   .row.end>button{flex:0 0 auto}
   .row>b.sp:not(:empty){flex-basis:100%}
 }
+
+/* ---------- 홈: 지금 할 일 ---------- */
+.tdh{display:flex;align-items:center;gap:8px}
+.tdh span{font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px;background:light-dark(#eceae5,#262a31)}
+.tdh.now span{background:var(--bad);color:#fff}
+.tdh.week span{background:var(--acc);color:#1a0d02}
+.todos{display:grid;gap:8px}
+.todo{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:12px 14px}
+.todo.now{border-left-color:var(--bad)}
+.todo.week{border-left-color:var(--acc)}
+.todo .tag{font-size:12px;font-weight:700;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:99px;padding:1px 8px;white-space:nowrap;align-self:start;margin-top:2px}
+.todo .tx b{display:block;font-size:16px;line-height:1.4}
+.todo .tx small{display:block;color:var(--mute);font-size:13.5px;line-height:1.45;margin-top:2px}
+.todo .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.card.calm{border-color:var(--ok)}
+.quick{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.quick .q{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:20px;line-height:1.2}
+.quick .q b{font-size:15px;margin-top:4px}
+.quick .q small{font-size:12.5px;color:var(--mute);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.quick .q:hover{border-color:var(--acc)}
+.stats{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))}
+.stats a{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats span{font-size:12.5px;color:var(--mute);font-weight:600}
+.stats b{font-size:20px;letter-spacing:-.02em}
+.stats small{font-size:12.5px;color:var(--mute)}
+.stats .bar{display:block;height:6px;margin-top:4px}
+.copied{font-weight:700;color:var(--ok);margin:0 0 8px}
+.copied.bad{color:var(--bad)}
+@media(max-width:600px){
+  .todo{grid-template-columns:1fr;gap:6px}
+  .todo .tag{justify-self:start}
+  .todo .ac{justify-content:flex-start}
+  .quick{grid-template-columns:1fr 1fr}
+  .stats{grid-template-columns:1fr 1fr}
+}
+/* 출석부 흐름 */
+.flow{display:grid;gap:8px;margin:12px 0}
+.fl{display:grid;grid-template-columns:30px 1fr;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fl .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:light-dark(#eceae5,#262a31)}
+.fl.ok .n{background:var(--ok);color:#fff}
+.fl.ok b{color:var(--mute)}
+.fl b{display:block;font-size:16px}.fl small{display:block;color:var(--mute);font-size:13.5px;margin:2px 0 8px}
+.attl{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.ar{display:grid;grid-template-columns:7.5em 1fr;gap:6px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ar .nm{font-size:15px}
+.ar .att button{min-height:34px;padding:3px 9px}
+.ar .more,.ar .fine{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ar .more select{width:auto;min-height:36px}.ar .more input{flex:1 1 9em;min-height:36px;padding:5px 8px;font-size:15px}
+.ar .fine{font-size:14px;color:var(--bad);font-weight:600}.ar .fine label{display:inline-flex;gap:4px;align-items:center;color:var(--ink);font-weight:500}
+.ar.s-x{border-color:var(--bad)}.ar.s-l{border-color:#e9a23b}
+@media(min-width:601px){.quick{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:600px){.ar{grid-template-columns:1fr}}
+/* 상단 준비 중 띠: 한 줄로 작게 */
+.focus{gap:6px;margin:0 0 14px}
+.focus .fi{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:8px 12px;border-radius:10px}
+.focus .fi b{display:inline;font-size:15px;margin:0}
+.focus .fi .dd{font-weight:700;color:var(--acc2);font-size:13px}
+.focus .fi .pg{font-size:13px}
+.focus .fi small{flex-basis:100%;margin:0;color:var(--mute)}
+.focus .fi em{font-style:normal;color:var(--bad);font-weight:700}
