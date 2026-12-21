@@ -84,6 +84,7 @@ function render(){const a=document.activeElement;if(a&&a.closest&&a.closest('#vi
 function sched(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},0));
 function draw(){
+  if(!memberMode)try{fixSeedClean()}catch(e){}
   if(memberMode)view='check';
   $('#nav').innerHTML=(memberMode?[['check','주회 출석 체크']]:VIEWS).map(([k,l])=>`<a href="#${k}" ${k===view?'aria-current="page"':''}>${l}</a>`).join('');
   if(view==='check'&&window.claude?.hosted){location.replace('/check');return}const y=scrollY;$('#view').innerHTML=(memberMode||view==='check'||view==='home'?'':banner())+(V[view]||V.home)();scrollTo(0,y);
@@ -139,7 +140,14 @@ const cleanTitle=rows=>rows.length?`${ST().club||'씨사운드'} ${pd(rows[0].d)
 const cleanContact=cl=>{if(cl.contact)return cl.contact;const f=mem().find(m=>/총무부장/.test(m.role||''))||mem().find(m=>/총무/.test(m.role||''));return f?nm(f):(ST().treasurer||'')};
 const CLEAN_LIST=['바닥쓸기','창틀닦기','책상 닦기','기타 닦기','신디 닦기','쓰레기통 비우기'];
 const cleanRules=cl=>['기타 및 신디 닦는 전용 천은 서랍의 \'기타 용품\' 칸에 있습니다.','책상은 물티슈나 물을 묻힌 휴지로 닦아주세요.',`쓰레기 봉투, 천, 물티슈 등이 없을 땐 총무부${cleanContact(cl)?`(${cleanContact(cl)})`:''}에게 연락주세요.`,'청소 후 청소 용품 및 물건들을 정위치에 놓아주세요.','청소 후 아래 양식에 맞추어 작성 후 동방 사진과 함께 공지방에 인증해주세요.\n"00기 000, 00기 000 바닥 및 창틀 청소, 기타 및 신디 닦기 완료했습니다. 쓰레기통도 비웠습니다/쓰레기통은 덜차서 비우지 않았습니다"','정해진 날에 청소를 못할 경우 다른 당번과 날짜 변경 가능합니다.'];
-function cleanDates(start,days,count,hol){const out=[];let d=start,g=0;while(out.length<count&&g++<500){const w=pd(d).getDay();if(days.includes(w)){const bad=x=>hol.has(x)||out.includes(x);let x=d;if(bad(x)){x=addD(d,1);const w2=pd(x).getDay();if(bad(x)||((w2===0||w2===6)&&!(w===0||w===6)))x=null}if(x)out.push(x)}d=addD(d,1)}return out.sort()}
+/* 학기 일정: 방학, 시험 2주 전~시험 끝, 공휴일은 청소 안 함. 학사일정이 나오면 '쉬는 기간' 설정에서 고쳐요 */
+const termDef=k=>{const [y,n]=k.split('-').map(Number);let st=n===1?`${y}-03-02`:`${y}-09-01`;while([0,6].includes(pd(st).getDay())||HOL_KR.includes(st))st=addD(st,1);const mon=addD(st,-((pd(st).getDay()+6)%7));return {start:st,mid1:addD(mon,49),mid2:addD(mon,53),fin1:addD(mon,98),fin2:addD(mon,109)}};
+const termOf=(k,cl)=>({...termDef(k),...((cl.terms||{})[k]||{})});
+const cleanEnd=t=>addD(t.fin1,-15);
+const cleanOK=(d,cl,hol)=>{const t=termOf(semOf(d),cl);return !hol.has(d)&&d>=t.start&&d<=cleanEnd(t)&&!(d>=addD(t.mid1,-14)&&d<=t.mid2)};
+const cleanFirst=(from,cl)=>{const hol=holSet(cl);let d=from;for(let i=0;i<400;i++,d=addD(d,1))if(cleanOK(d,cl,hol)&&![0,6].includes(pd(d).getDay()))return d;return from};
+const termRanges=(k,cl)=>{const t=termOf(k,cl);return [[t.start,addD(t.mid1,-15)],[addD(t.mid2,1),cleanEnd(t)]].filter(([a,b])=>a<=b)};
+function cleanDates(start,days,count,cl){const hol=holSet(cl),out=[];const d0=cleanFirst(start,cl);const sem=semOf(d0),end=cleanEnd(termOf(sem,cl));for(let d=d0;out.length<count&&d<=end;d=addD(d,1))if(days.includes(pd(d).getDay())&&cleanOK(d,cl,hol))out.push(d);return out}
 const cleanPast=(cl,before)=>{const seen=new Set(),out=[];[...(cl.hist||[]),...(cl.rows||[]).filter(r=>!before||r.d<before).map(r=>({d:r.d,ids:r.ids,done:!!cl.done?.[r.d]}))].forEach(r=>{const k=r.d+'|'+r.ids.join(',');if(!seen.has(k)){seen.add(k);out.push(r)}});return out};
 const cleanCount=(rows,sem)=>{const c={},last={};rows.forEach(r=>r.ids.forEach(i=>{if(semOf(r.d)===sem)c[i]=(c[i]||0)+1;if(!last[i]||r.d>last[i])last[i]=r.d}));return {c,last}};
 function meetRoster(){return mem().filter(m=>m.status==='활동'||!m.status)}
@@ -447,17 +455,17 @@ TECH.old=()=>`<h1>구 믹서 사용법 (2024 문서)</h1><p class="mute">예전 
 /* ---------- 기획부 ---------- */
 V.plan=()=>{const cl=cleanCfg();const ms=mem();const rest=!!cl.rest;const out=m=>m.status==='휴학'||m.senior||(rest&&m.status==='휴동');const ex=ms.filter(out),el=ms.filter(m=>!out(m));
   const rows=[...(cl.rows||[])].sort((a,b)=>a.d.localeCompare(b.d));const dn=rows.filter(r=>cl.done?.[r.d]).length;
-  const st=rows.length&&rows[rows.length-1].d>=today()?addD(rows[rows.length-1].d,1):today(),days=cl.days||[2,4],cnt=cl.count||10;
+  const st=cleanFirst(rows.length&&rows[rows.length-1].d>=today()?addD(rows[rows.length-1].d,1):today(),cl),days=cl.days||[2,4],cnt=cl.count||10;
   const sem=semOf(rows[0]?.d||st);const {c}=cleanCount(cleanPast(cl),sem);const notYet=el.filter(m=>!c[m.id]);
   const mk=`<div class="g2" style="gap:8px"><label class="f"><span>시작일</span><input type="date" id="cl_s" value="${esc(st)}"></label><label class="f"><span>회차 수 (기존 엑셀은 10회차)</span><input type="number" id="cl_c" inputmode="numeric" min="1" max="40" value="${cnt}"></label></div>
    <div class="row" style="margin-bottom:10px"><span class="k">청소 요일</span>${[1,2,3,4,5,6,0].map(d=>`<label class="row" style="gap:4px"><input type="checkbox" class="cl_d" value="${d}" ${days.includes(d)?'checked':''}>${DOW[d]}</label>`).join('')}</div>
-   <div class="row"><label class="f" style="width:140px"><span>한 팀 인원</span><select id="cl_n">${[1,2,3].map(n=>`<option ${n===(cl.size||2)?'selected':''}>${n}</option>`).join('')}</select></label><label class="row" style="gap:6px"><input type="checkbox" id="cl_mix" ${cl.mix!==false?'checked':''}> 선후배 섞기</label><label class="row" style="gap:6px"><input type="checkbox" id="cl_rest" ${cl.rest?'checked':''}> 휴동도 제외</label><span class="sp"></span><button class="ghost" data-a="cleanSet">공휴일·연락처</button><button class="pri" data-a="cleanGen">명단 만들기</button></div>
-   <p class="mute" style="margin-top:8px">대상 ${el.length}명 (4학년·휴학생 ${ex.length}명 제외). ${esc(semName(sem))}에 아직 안 한 ${notYet.length}명부터 넣어요. 공휴일이면 다음 날로 미루고, 지난 명단은 기록으로 남아요.</p>`;
+   <div class="row"><label class="f" style="width:140px"><span>한 팀 인원</span><select id="cl_n">${[1,2,3].map(n=>`<option ${n===(cl.size||2)?'selected':''}>${n}</option>`).join('')}</select></label><label class="row" style="gap:6px"><input type="checkbox" id="cl_mix" ${cl.mix!==false?'checked':''}> 선후배 섞기</label><label class="row" style="gap:6px"><input type="checkbox" id="cl_rest" ${cl.rest?'checked':''}> 휴동도 제외</label><span class="sp"></span><button class="ghost" data-a="cleanSet">쉬는 기간·연락처</button><button class="pri" data-a="cleanGen">명단 만들기</button></div>
+   <p class="mute" style="margin-top:8px">대상 ${el.length}명 (4학년·휴학생 ${ex.length}명 제외). ${esc(semName(sem))}에 아직 안 한 ${notYet.length}명부터 넣어요.</p><p class="mute">${esc(semName(semOf(st)))} 청소 기간: ${termRanges(semOf(st),cl).map(([a,b])=>mds(a)+' ~ '+mds(b)).join(', ')} (방학, 시험 2주 전부터 시험 끝까지, 공휴일 제외)</p>`;
   const T=today(),next=rows.find(r=>r.d>=T&&!cl.done?.[r.d]),late=rows.filter(r=>r.d<T&&!cl.done?.[r.d]);
   if(!rows.length)return `<h1>동방 청소 명단</h1><p class="mute">시작일과 요일만 고르면 이번 학기에 덜 한 사람부터 팀을 짜요. 엑셀(동방 부착용)과 공지 글도 바로 나와요.</p><div class="card" style="margin:12px 0">${mk}</div>`;
   return `<h1>동방 청소 명단</h1><p class="mute">${esc(cleanTitle(rows))} · 완료 ${dn}/${rows.length}${late.length?` · <b style="color:var(--bad)">인증 확인 안 된 ${late.length}회</b>`:''}</p>
   ${next?`<div class="card hot" style="margin:10px 0"><div class="k">${next.d===T?'오늘 당번':'다음 당번'} · ${esc(mds(next.d))}</div><div class="big" style="font-size:24px">${esc(next.ids.map(i=>nm(mById(i))).join(', '))}</div><div class="row"><button class="pri sm" data-a="nToday">당번 알림 복사</button><button class="ghost sm" data-a="cleanQ" data-d="${esc(next.d)}">청소 완료</button></div></div>`:''}
-  <div class="row" style="margin-bottom:8px"><button class="ghost sm" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button><button class="ghost sm" data-a="nClean">전체 명단 공지 복사</button><button class="ghost sm" data-a="cleanXlsx">엑셀로 받기 (동방 부착용)</button></div>
+  <div class="row" style="margin-bottom:8px"><button class="ghost sm" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button><button class="ghost sm" data-a="nClean">전체 명단 공지 복사</button><button class="ghost sm" data-a="cleanXlsx">엑셀로 받기 (동방 부착용)</button><button class="ghost sm" data-a="cleanClear">명단 지우기</button></div>
   <div class="clist">${rows.map((r,i)=>{const d=!!cl.done?.[r.d];return `<label class="cr ${d?'done':''} ${r.d===T?'today':''} ${!d&&r.d<T?'late':''}"><input type="checkbox" aria-label="완료" data-c="cleanDone" data-d="${esc(r.d)}" ${d?'checked':''}><span class="n">${i+1}</span><span class="d">${esc(mds(r.d))}${r.d===T?' 오늘':''}</span><span class="w">${esc(r.ids.map(i=>nm(mById(i))).join(', '))}</span><button class="x" data-a="cleanEdit" data-d="${esc(r.d)}">바꾸기</button></label>`}).join('')}</div>
   <details class="card" style="margin-top:14px"><summary><b>새 명단 만들기</b> <span class="mute">· 지금 명단은 ${esc(mds(rows[rows.length-1].d))}에 끝나요</span></summary><div style="margin-top:12px">${mk}</div></details>`};
 
@@ -885,7 +893,7 @@ A.memBulk=()=>form('여러 명 추가',[{k:'list',l:'한 줄에 한 명 (예: 45
 A.cleanGen=()=>{const s=$('#cl_s').value,count=Math.max(1,Math.min(40,+$('#cl_c').value||10));const days=[...document.querySelectorAll('.cl_d')].filter(c=>c.checked).map(c=>+c.value);const size=+$('#cl_n').value,mix=$('#cl_mix').checked,rest=$('#cl_rest').checked;
   if(!s)return toast('시작일을 골라주세요.');if(!days.length)return toast('요일을 하나 이상 골라주세요.');
   const cl0=cleanCfg();const el=mem().filter(m=>m.status!=='휴학'&&!m.senior&&!(rest&&m.status==='휴동'));if(el.length<size)return toast('대상 인원이 부족해요.');
-  const dates=cleanDates(s,days,count,holSet(cl0));const hist=cleanPast(cl0,s);const {c,last}=cleanCount(hist,semOf(dates[0]));
+  const dates=cleanDates(s,days,count,cl0);if(!dates.length)return toast('이 기간에는 청소할 날이 없어요. 시작일이나 쉬는 기간을 확인해주세요.');const hist=cleanPast(cl0,s);const {c,last}=cleanCount(hist,semOf(dates[0]));
   const rnd=new Map(el.map(m=>[m.id,Math.random()]));
   const queue=[...el].sort((a,b)=>(c[a.id]||0)-(c[b.id]||0)||String(last[a.id]||'').localeCompare(String(last[b.id]||''))||rnd.get(a.id)-rnd.get(b.id));
   const need=dates.length*size,teams=[];
@@ -893,9 +901,14 @@ A.cleanGen=()=>{const s=$('#cl_s').value,count=Math.max(1,Math.min(40,+$('#cl_c'
    if(mix){chunk.sort((a,b)=>(+a.gen||99)-(+b.gen||99)||rnd.get(a.id)-rnd.get(b.id));const o=[];let t=true;while(chunk.length){o.push(t?chunk.shift():chunk.pop());t=!t}chunk=o}
    for(let i=0;i<chunk.length;i+=size)teams.push(chunk.slice(i,i+size).map(m=>m.id))}
   const rows=dates.map((d,i)=>({d,ids:teams[i]||[]})).filter(r=>r.ids.length);
-  const go=()=>{put('config','clean',{...cl0,start:s,count,days,size,mix,rest,hist,rows,done:{},made:today()});toast(`${rows.length}회차 만들었어요.`)};
+  const go=()=>{put('config','clean',{...cl0,start:s,count,days,size,mix,rest,hist,rows,done:{},made:today()});toast(rows.length<count?`학기 청소 기간이 끝나서 ${rows.length}회차까지만 만들었어요.`:`${rows.length}회차 만들었어요.`)};
   (cl0.rows||[]).some(r=>r.d>=s)?sure('시작일 이후의 기존 청소 일정과 완료 체크를 새 명단으로 바꿀까요?',go):go()};
-A.cleanSet=()=>{const cl=cleanCfg();form('공휴일·연락처',[{k:'contact',l:'청소 용품 없을 때 연락할 총무부 (비우면 직책이 총무부장인 부원)',v:cl.contact||'',ph:cleanContact({})},{k:'hol',l:'추가 공휴일·쉬는 날 (한 줄에 하나, 예: 2027-04-15)',t:'textarea',v:(cl.hol||[]).join('\n')}],o=>{const hol=o.hol.split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));put('config','clean',{...cl,contact:o.contact,hol})},{note:'2026~2027년 공휴일과 대체공휴일은 이미 들어 있어요. 시험 기간처럼 청소를 쉬는 날을 여기에 더하면 그날은 다음 날로 미뤄요.'})};
+A.cleanSet=()=>{const cl=cleanCfg();const k=semOf(cleanFirst($('#cl_s')?.value||today(),cl));const t=termOf(k,cl);
+  form(`쉬는 기간 · ${semName(k)}`,[{k:'start',l:'개강일',t:'date',v:t.start},{k:'mid1',l:'중간고사 시작',t:'date',v:t.mid1},{k:'mid2',l:'중간고사 끝',t:'date',v:t.mid2},{k:'fin1',l:'기말고사 시작',t:'date',v:t.fin1},{k:'fin2',l:'기말고사 끝 (이후 방학)',t:'date',v:t.fin2},{k:'hol',l:'그 밖에 쉬는 날 (한 줄에 하나, 예: 2027-05-21)',t:'textarea',v:(cl.hol||[]).join('\n')},{k:'contact',l:'청소 용품 없을 때 연락할 총무부 (비우면 직책이 총무부장인 부원)',v:cl.contact||'',ph:cleanContact({})}],
+   o=>{const hol=o.hol.split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));const tt={start:o.start,mid1:o.mid1,mid2:o.mid2,fin1:o.fin1,fin2:o.fin2};put('config','clean',{...cl,contact:o.contact,hol,terms:{...(cl.terms||{}),[k]:tt}})},
+   {note:'방학, 중간·기말고사 2주 전부터 시험 끝날 때까지, 공휴일에는 청소 날짜를 넣지 않아요. 학사일정이 나오면 날짜를 맞춰주세요. 지금 값이 학사일정과 같은지 꼭 확인해주세요.'})};
+A.cleanClear=()=>sure('지금 청소 명단을 지울까요? 지난 기록(누가 몇 번 했는지)은 남아요.',()=>{const cl=cleanCfg();put('config','clean',{...cl,hist:cleanPast(cl,today()),rows:[],done:{},end:null})});
+let cleanFixed=false;function fixSeedClean(){if(cleanFixed||mode==='loading')return;cleanFixed=true;const cl=get('config','clean');if(cl&&cl.made==='2026-12-20'&&cl.end==='2027-01-16'&&!cl.count&&!Object.values(cl.done||{}).some(Boolean)&&(cl.rows||[]).length)put('config','clean',{...cl,rows:[],done:{},end:null,days:[2,4],size:2,count:10})}
 const loadXL=()=>window.ExcelJS?Promise.resolve(window.ExcelJS):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';sc.onload=()=>ok(window.ExcelJS);sc.onerror=()=>no(new Error('엑셀 도구를 불러오지 못했어요.'));document.head.appendChild(sc)});
 A.cleanXlsx=async()=>{const cl=cleanCfg();const rows=[...cl.rows].sort((a,b)=>a.d.localeCompare(b.d));if(!rows.length)return;toast('엑셀 만드는 중…');
   let XL;try{XL=await loadXL()}catch(e){return toast(e.message)}
