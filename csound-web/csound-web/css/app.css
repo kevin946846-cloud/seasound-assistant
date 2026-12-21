@@ -145,3 +145,76 @@ dialog form,dialog .in{padding:18px}
 .tl .it .due{display:flex;gap:6px;align-items:center}
 .tl .it .due input{width:auto;min-height:34px;padding:4px 6px;font-size:14px}
 @media(max-width:600px){.tl .it{grid-template-columns:auto 1fr;}.tl .it .due{grid-column:2}}
+
+/* ---------- 정돈: 오와 열 · 가독성 ---------- */
+/* 한글 줄바꿈은 낱말 단위로, 숫자는 같은 폭으로 */
+body{word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+.chip,table,.tl{font-variant-numeric:tabular-nums}
+/* 제목 아래 설명과 버튼 줄 사이 간격을 일정하게 */
+h1+.mute,h1+p{margin-bottom:14px}
+h2+.mute{margin-top:-4px;margin-bottom:10px}
+.sub{margin:4px 0 18px}
+main>.row,#view>.row{margin-bottom:12px}
+/* 카드: 제목(k) → 숫자 → 설명 → 버튼, 버튼은 카드 바닥에 맞춤 */
+.grid{gap:14px}
+.grid>.card{display:flex;flex-direction:column;gap:4px}
+.grid>.card>.k{margin-bottom:2px}
+.grid>.card>.row:last-child,.grid>.card>button:last-child,.grid>.card>a:last-child{margin-top:auto;padding-top:8px}
+.grid>.card>button:last-child{align-self:flex-start}
+.grid>.card>a:last-child{align-self:flex-start}
+.grid>.card>p{margin:0}
+.k{letter-spacing:-.01em}
+h3{line-height:1.35}
+/* 부서별 할 일: 6개 부서가 3칸씩 두 줄로 반듯하게 */
+.cols{gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.cols>.card h3{padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.task{align-items:center;padding:8px 0}
+.task input{margin-top:0}
+.task .sp{line-height:1.45}
+.task .sp .chip{display:block;width:fit-content;margin-top:4px}
+/* 표: 머리글과 칸 높이·여백을 맞춤 */
+th{padding:8px 10px;white-space:nowrap}
+td{padding:9px 10px}
+th:first-child,td:first-child{padding-inline-start:4px}
+td:has(>input[type=checkbox]:only-child){width:1%;white-space:nowrap}
+td:last-child:has(>button.x){text-align:end;white-space:nowrap}
+/* 일정 줄: 체크 · 내용 · 날짜 · 고치기 열을 고정폭으로 */
+.tl{gap:8px}
+.tl .it{grid-template-columns:22px 1fr auto auto;padding:10px 12px;line-height:1.45}
+.tl .it>.due,.tl .it>.chip{justify-self:end}
+.tl .it .due .chip{min-width:52px;text-align:center}
+.tl .it input{margin:0}
+.card .tl .et{display:none}
+/* 버튼 줄 간격 통일 */
+.row{gap:8px 8px}
+.row>button,.row>.btn{white-space:nowrap}
+/* 헤더 · 탭 */
+.brand small{display:inline-block;margin-top:2px}
+nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-inline-end:24px}
+
+@media(max-width:600px){
+  main{padding:14px 14px 72px}
+  header{padding:12px 14px 0}
+  #stat{font-size:12px;flex-basis:100%;padding-inline-start:24px;color:#9ba0aa}
+  .brand b{font-size:19px}
+  nav a{padding:10px 12px;font-size:14px}
+  h1{margin-top:8px}
+  .grid,.cols{gap:10px}
+  .card{padding:14px}
+  /* 일정 줄: 휴대폰에서는 내용 한 줄, 날짜·고치기는 아래 줄 오른쪽 */
+  .tl .it{grid-template-columns:22px 1fr auto;grid-template-areas:"c t t" ". d b";row-gap:6px;column-gap:10px}
+  .tl .it>input{grid-area:c;align-self:start;margin-top:1px}
+  .tl .it>span:not(.chip){grid-area:t}
+  .tl .it>.chip,.tl .it>.due{grid-area:d;justify-self:start}
+  .tl .it>button{grid-area:b}
+  /* 카드처럼 쌓인 표: 첫 칸은 제목, 버튼 칸은 오른쪽 정렬 */
+  .stack tr{padding-block:12px;row-gap:2px}
+  .stack td{padding-block:4px}
+  .stack td:first-child{padding-inline-start:0;font-size:16px;font-weight:700;padding-bottom:6px}
+  .stack td:first-child::before{display:none}
+  .stack td:has(>button):last-child{padding-inline-start:0;display:flex;justify-content:flex-end;gap:6px;padding-top:6px}
+  .stack td:has(>button):last-child::before{display:none}
+  .stack td:has(>input[type=checkbox]:only-child){width:auto}
+  .row:not(:has(>.sp,>h3,>select))>button,.row:not(:has(>.sp,>h3,>select))>.btn{flex:1 1 auto}
+  .row.end>button{flex:0 0 auto}
+}
