@@ -73,7 +73,7 @@ const mById=id=>get('members',id);
 
 /* ---------- 화면 상태 ---------- */
 const VIEWS=[['home','홈'],['pres','회장단'],['mins','회의록'],['members','부원'],['fin','총무부'],['tech','기술부'],['plan','기획부'],['edit','편집부'],['set','설정']];
-let view='home';const SUB={pres:'ev',fin:'dues',tech:'gear',edit:'v'};
+let view='home';const SUB={pres:'ev',fin:'att',tech:'patch',edit:'v'};
 let sel={sem:'',meet:'',song:'',show:'',patch:''};let editKnobs=false;
 const okView=v=>v==='check'||VIEWS.some(x=>x[0]===v);
 let memberMode=false,ME=null,USER=null;
@@ -161,7 +161,7 @@ const until=s=>{const n=diff(s);return n<0?`${-n}일 지남`:n===0?'오늘':n===
 function meetOn(date){const ms=S.meetings.filter(m=>m.date===date);return ms.sort((a,b)=>Object.keys(b.att||{}).length-Object.keys(a.att||{}).length)[0]||null}
 function nextMeet(){const m=[...S.meetings].filter(x=>x.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];const nd=nextMeetDate();return m&&m.date<=nd?meetOn(m.date):(meetOn(nd)||{date:nd,time:ST().meetTime,place:ST().meetPlace,virtual:true})}
 async function ensureMeet(date){const m=meetOn(date);if(m)return m.id;const s=ST();const id=date+'-'+uid().slice(-4);await put('meetings',id,{kind:'주회',date,time:s.meetTime,place:s.meetPlace,att:{}});return id}
-function todos(){const out=[],s=ST(),T=today();const add=(when,tag,title,sub,acts)=>out.push({when,tag,title,sub,acts});
+function todos(){const out=[],s=ST(),T=today();const add=(when,tag,title,sub,acts,due)=>out.push({when,tag,title,sub,acts,due});
   /* 주회 */
   const nm2=nextMeet(),dn=diff(nm2.date);const sent=nm2.sent||{};
   if(dn===0)add('now','총무부','오늘 주회 출석 체크',`${t12(nm2.time||s.meetTime)} · ${esc(nm2.place||s.meetPlace)}. 끝나면 결과 공지까지 한 번에 돼요.`,[B('출석부 열기','goMeet',{d:nm2.date},'sm pri')]);
@@ -182,7 +182,7 @@ function todos(){const out=[],s=ST(),T=today();const add=(when,tag,title,sub,act
   /* 행사 준비 단계 */
   const steps=upcomingSteps().filter(x=>diff(x.due)<=21);const per={};
   steps.forEach(x=>{const n=diff(x.due);const when=n<0?'now':n<=7?'week':'soon';per[x.e.id+when]=(per[x.e.id+when]||0)+1;if(per[x.e.id+when]>3)return;
-    add(when,x.e.type==='정기공연'||x.e.type==='버스킹/야외공연'?'공연':'회장단',esc(short(x.l)),`${esc(x.e.title)} · ${mds(x.due)} ${until(x.due)}`,[B('완료','stepQ',{id:x.e.id,k:x.k,op:'done'},'sm pri'),B('1주 미루기','stepQ',{id:x.e.id,k:x.k,op:'later'}),B('해당 없음','stepQ',{id:x.e.id,k:x.k,op:'skip'},'sm x')])});
+    add(when,x.e.type==='정기공연'||x.e.type==='버스킹/야외공연'?'공연':'회장단',esc(short(x.l)),`${esc(x.e.title)} · ${mds(x.due)} ${until(x.due)}`,[B('완료','stepQ',{id:x.e.id,k:x.k,op:'done'},'sm pri'),B('1주 미루기','stepQ',{id:x.e.id,k:x.k,op:'later'}),B('해당 없음','stepQ',{id:x.e.id,k:x.k,op:'skip'},'sm x')],x.due)});
   Object.entries(per).forEach(([k,n])=>{if(n>3){const e=S.events.find(e=>k.startsWith(e.id));const when=k.slice(e.id.length);add(when,'회장단',`${esc(e.title)} 준비 단계 ${n-3}개 더`,'회장단 탭에서 한 번에 보고 날짜를 고칠 수 있어요.',[B('모두 보기','go',{v:'pres',sub:'ev'})])}});
   /* 공연 채널표 */
   S.events.filter(e=>/공연|버스킹|소발표회/.test(e.type)&&diff(e.date)>=0&&diff(e.date)<=21&&!S.patches.some(p=>p.eventId===e.id)).forEach(e=>add(diff(e.date)<=7?'week':'soon','기술부',`${esc(e.title)} 채널표 만들기`,`공연 ${mds(e.date)} ${until(e.date)}. 지난 공연 표를 복사하면 바뀐 줄만 고치면 돼요.`,[B('채널표 만들기','ptGo',{id:e.id},'sm pri')]));
@@ -193,7 +193,7 @@ function todos(){const out=[],s=ST(),T=today();const add=(when,tag,title,sub,act
   if(miss.length)add('week','기획부',`청소 인증 확인 ${miss.length}건`,esc(miss.map(r=>`${mds(r.d)} ${r.ids.map(i=>mById(i)?.name||'?').join('·')}`).join(' / ')),[B('인증 카톡 붙여넣기','cleanPaste',{},'sm pri'),...miss.slice(0,2).map(r=>B(`${mds(r.d)} 완료`,'cleanQ',{d:r.d}))]);
   const fut=rows.filter(r=>r.d>T);if(!fut.length||diff(fut[fut.length-1].d)<=4)add(fut.length?'week':'soon','기획부',fut.length?`청소 명단이 ${mds(fut[fut.length-1].d)}에 끝나요`:'다음 청소 명단이 없어요','이번 학기에 덜 한 사람부터 자동으로 짜요. 엑셀·공지도 바로 나와요.',[B('새 명단 만들기','go',{v:'plan'},'sm pri')]);
   /* 할 일 (기한 있는 것만) */
-  S.tasks.filter(t=>!t.done&&t.due&&diff(t.due)<=7).forEach(t=>add(diff(t.due)<0?'now':'week',t.dept||'회장단',esc(t.text),`기한 ${mds(t.due)} ${until(t.due)}`,[B('완료','taskQ',{id:t.id},'sm pri'),B('수정','taskEdit',{id:t.id},'sm x')]));
+  S.tasks.filter(t=>!t.done&&t.due&&diff(t.due)<=7).forEach(t=>add(diff(t.due)<0?'now':'week',t.dept||'회장단',esc(t.text),`기한 ${mds(t.due)} ${until(t.due)}`,[B('완료','taskQ',{id:t.id},'sm pri'),B('수정','taskEdit',{id:t.id},'sm x')],t.due));
   /* 편집부 · 기술부 · 벌금 */
   const shows={};S.videos.forEach(v=>{(shows[v.show]=shows[v.show]||{date:v.date,n:0,recv:0,up:0}).n++;if(v.recv)shows[v.show].recv++;if(v.cafe)shows[v.show].up++});
   Object.entries(shows).filter(([,x])=>x.up<x.n).forEach(([sh,x])=>add('soon','편집부',`${esc(sh)} 영상 ${x.recv<x.n?`${x.n-x.recv}곡 못 받음`:`카페 업로드 ${x.n-x.up}곡 남음`}`,`공연 ${mds(x.date)} · 받음 ${x.recv}/${x.n} · 카페 ${x.up}/${x.n}`,[x.recv<x.n?B('영상 요청 글 복사','nVidReq',{show:sh},'sm pri'):'',B('영상 목록','go',{v:'edit'})].filter(Boolean)));
@@ -212,7 +212,7 @@ V.home=()=>{
   const mains=S.events.filter(e=>e.main&&e.date>=addD(T,-7)).sort((a,b)=>a.date.localeCompare(b.date));
   const sec=(t,l,cls)=>l.length?`<h2 class="tdh ${cls}">${t} <span>${l.length}</span></h2><div class="todos">${l.map(todoRow).join('')}</div>`:'';
   const open=S.tasks.filter(t=>!t.done);
-  return `<h1>오늘 할 일</h1><p class="mute">${md(T)} · ${now.length?`바로 처리할 일 ${now.length}개`:'급한 일은 없어요'}${wk.length?`, 이번 주 ${wk.length}개`:''}</p>
+  return `<div class="row"><h1 class="sp">오늘 할 일</h1><button class="ghost sm" data-a="brief">📌 임원방에 이번 주 할 일 공유</button></div><p class="mute">${md(T)} · ${now.length?`바로 처리할 일 ${now.length}개`:'급한 일은 없어요'}${wk.length?`, 이번 주 ${wk.length}개`:''}</p>
   ${sec('지금 처리',now,'now')}${sec('이번 주',wk,'week')}
   ${!now.length&&!wk.length?'<div class="card calm"><b>이번 주에 밀린 일이 없어요.</b><p class="mute">아래 바로 쓰기에서 필요한 공지를 꺼내 쓰면 돼요.</p></div>':''}
   <h2>바로 쓰기</h2>
@@ -239,6 +239,18 @@ V.home=()=>{
   ${open.length?`<div class="cols">${DEPTS().map(d=>{const ts=open.filter(t=>t.dept===d).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));if(!ts.length)return '';
     return `<div class="card"><h3>${esc(d)}</h3>${ts.map(t=>`<div class="task"><input type="checkbox" aria-label="완료" data-c="taskDone" data-id="${esc(t.id)}"><span class="sp">${esc(t.text)}${t.due?` <span class="chip ${t.due<T?'bad':''}">${mds(t.due)}</span>`:''}</span><button class="x" data-a="taskEdit" data-id="${esc(t.id)}" aria-label="수정">수정</button></div>`).join('')}</div>`}).join('')}</div>`:'<p class="mute">열린 할 일이 없어요. 회의에서 나온 일은 회의록을 저장할 때 바로 할 일로 넣을 수 있어요.</p>'}`;
 };
+/* 임원방 공유용 이번 주 요약 */
+const plain=h=>{const t=document.createElement('textarea');t.innerHTML=String(h).replace(/<[^>]+>/g,'');return t.value};
+A.brief=()=>{const T=today(),E=addD(T,6),L=todos().filter(t=>t.when!=='soon');const by={};L.forEach(t=>(by[t.tag==='공연'?'회장단':t.tag]=by[t.tag==='공연'?'회장단':t.tag]||[]).push(t));
+  const order=[...DEPTS(),...Object.keys(by).filter(k=>!DEPTS().includes(k))];
+  const nm2=nextMeet(),cl=cleanCfg(),cw=(cl.rows||[]).filter(r=>r.d>=T&&r.d<=E).sort((a,b)=>a.d.localeCompare(b.d));const evs=S.events.filter(e=>e.date>=T&&e.date<=addD(T,30));
+  let t=`📌 이번 주 임원 할 일 (${mds(T)} ~ ${mds(E)})\n`;
+  order.filter(k=>by[k]).forEach(k=>{t+=`\n[${k}]\n${by[k].map(x=>`• ${plain(x.title)}${x.due?` (~${mds(x.due)}${x.due<T?', 밀림':''})`:''}`).join('\n')}\n`});
+  if(!L.length)t+='\n이번 주 밀린 일은 없어요 👍\n';
+  t+=`\n🗓 일정\n• ${mds(nm2.date)} ${nm2.kind||'주회'} ${t12(nm2.time||ST().meetTime)} ${nm2.place||ST().meetPlace}\n`;
+  evs.forEach(e=>t+=`• ${mds(e.date)} ${e.title} (${dday(e.date)})\n`);
+  if(cw.length)t+=`\n🧹 청소 당번\n${cw.map(r=>`• ${mds(r.d)} ${r.ids.map(i=>mById(i)?.name||'?').join(', ')}`).join('\n')}\n`;
+  notice('임원방 공유용 요약',t.trim()+'\n\n각자 맡은 일 확인 부탁드려요🙏','임원 단톡방에 붙여넣으면 돼요. 부서별로 묶었어요.')};
 /* 홈 버튼 동작 */
 A.go=d=>{if(d.sub)SUB[d.v]=d.sub;if(location.hash!=='#'+d.v)location.hash=d.v;else{scrollTo(0,0);draw()}};
 A.goMeet=async d=>{const id=await ensureMeet(d.d);sel.meet=id;SUB.fin='att';A.go({v:'fin'})};
@@ -277,15 +289,18 @@ V.pres=()=>{
   const sb=subBar('pres',[['ev','행사·결재 일정'],['memo','인수인계 메모'],['job','회장 업무']]);
   if(SUB.pres==='memo'){const p=get('config','pres')||{};return sb+`<h1>인수인계 메모</h1><p class="mute">연락처, 회칙 기준, 다음 회장에게 넘길 내용을 적어두는 곳이에요. 임원단 모두가 봐요.</p>
    <textarea id="presMemo" style="min-height:420px">${esc(p.memo||'')}</textarea><div class="row end" style="margin-top:8px"><button class="pri" data-a="presSave">저장</button></div>`}
-  if(SUB.pres==='job')return sb+`<h1>회장 업무</h1><p class="mute">회장 인수인계서와 인수인계 카톡방 내용을 정리했어요.</p>
-   <div class="g2">
-   <div class="card"><h3>결재 순서</h3><p>결재는 직급이 낮은 곳부터 높은 곳 순서로 받아요.</p><ol class="steps"><li>총동연실 방문해서 도장 받기 (인스타에서 상주 시간 확인, 상주 기간이 아니면 분과장님께 요청)</li><li>학생복지과 결재 (연락은 업무시간에만, 오후 5시 이후엔 퇴근하셨을 수 있어요)</li></ol><p class="mute">학교 직원 번호는 "부경대 + 부서명"으로 검색하면 나와요.</p></div>
-   <div class="card"><h3>지원금</h3><ul class="steps"><li>포스터가 있는 공연: 결과보고서 제출 시 20만원 지원</li><li>포스터 없는 소발표회: 계획서 + 결과보고서 제출 시 10만원 (26년 2월 확인)</li><li>동아리 경비 지원사업은 3월 중순부터 시작해서, 그 전 공연은 지원이 어려웠어요 (26년 신소)</li><li>버스킹: 약 10일 전 계획서 총동연 도장 → 바로 복지과 제출</li></ul></div>
-   <div class="card"><h3>공연 진행 시</h3><ul class="steps"><li>신소·버스킹(광장): 광장 영역과 위치 확인 → 복지과 연락 → 시설팀에 전기 사용 연락 (보통 쪽문 쪽)</li><li>광장 대여 시간에는 장비 설치 시간도 포함돼요. 전기 문제로 공연이 늦어질 수 있어 넉넉히 잡기</li><li>총대: 정기공연은 대학극장, 외부공연은 공연장 대여. 최소 한 달 전부터</li><li>리허설: 소극장은 허가원 결재로 한 달 전에 (보통 3번), 2·3층 전시실도 가능</li><li>소극장 대여 현황: <a href="https://timetr.ee/p/17th_wesh">타임트리 보기</a></li><li>학교 행사: 공연 순서, 오퍼레이팅시트, 리허설·공연 시간 시트 제출</li></ul></div>
-   <div class="card"><h3>그 밖의 역할</h3><ul class="steps"><li>신입생 케어, 신입 모집 일정·파트·기준 결정</li><li>각종 문제·이슈의 대표 결정자</li><li>OB, 코칭쌤, 2분과 대표 연락</li><li>공연 진행 서포트 (기술부, 총대)</li><li>각종 투표 진행, 공지</li><li>임원단 업무 관리와 서포트</li><li>학기말 활동보고서(서면), 활동명단 제출</li></ul></div>
-   <div class="card"><h3>회비 기준 (26년 4월 정리)</h3><p>휴동은 학기 중 공연·주회·총회 참여 권리를 포기한 인원이에요. 휴동 인원도 회비를 걷어요. 휴학생은 걷지 않아요.</p></div>
-   <div class="card"><h3>1월 일정 예시 (신입생 모집 시즌)</h3><ul class="steps"><li>활동 인원 조사 (1/5~1/9)</li><li>신입생 소발표회 인원 모집·확정 (1/10~1/18)</li><li>신소 팀 구성·셋리스트 확정 (1/19~1/25)</li><li>신소 연습 시작 (1/25~)</li><li>2월: 총동연 행사계획서 → 복지과, 소극장 허가원 결재</li></ul></div>
-   </div>`;
+  if(SUB.pres==='job'){const G=(t,items,open)=>`<details class="card guide" ${open?'open':''}><summary>${t}</summary><ol class="steps">${items.map(x=>`<li>${x}</li>`).join('')}</ol></details>`;
+   return sb+`<h1>회장 업무 가이드</h1><p class="mute">인수인계서와 인수인계 카톡방 내용을 상황별로 정리했어요. 필요한 상황만 열어 보세요. 행사를 추가하면 아래 단계가 마감일과 함께 자동으로 잡혀요.</p>
+   <div class="guides">
+   ${G('📝 행사 계획서·결과보고서 결재 받기',['<b>총동연실</b>에서 도장 받기. 상주 시간은 총동연 인스타에서 확인하고, 상주 기간이 아니면 분과장님께 요청해요.','<b>학생복지과</b>에 제출. 업무시간에만 연락하고, 오후 5시 이후엔 퇴근하셨을 수 있어요.','순서는 항상 직급이 낮은 곳 → 높은 곳 (총동연 → 복지과).','계획서는 공연 약 10일 전, 결과보고서는 공연 후 1주 안에. 결과보고서엔 포스터 사본·영수증·실물 사진·단체사진을 챙겨요.','학교 직원 번호는 "부경대 + 부서명"으로 검색하면 나와요.'],true)}
+   ${G('💰 지원금 받기',['포스터가 있는 공연: 결과보고서를 내면 <b>20만원</b>.','포스터 없는 소발표회: 계획서 + 결과보고서를 내면 <b>10만원</b> (26년 2월 확인).','동아리 경비 지원사업은 <b>3월 중순</b>에 시작해요. 그 전 공연은 지원이 어려웠어요 (26년 신소).','버스킹: 약 10일 전 계획서에 총동연 도장 → 바로 복지과 제출.'])}
+   ${G('🏛 공연장·리허설 장소 빌리기',['정기공연은 대학극장, 외부공연은 공연장. <b>최소 한 달 전</b>에 날짜를 확정해요.','소극장 리허설은 총동연실 허가원 결재로 한 달 전에 (보통 3번). 2·3층 전시실도 돼요.','소극장 비어 있는지는 <a href="https://timetr.ee/p/17th_wesh">타임트리</a>에서 확인해요.','오디션·회의 강의실은 한 달 최대 5회까지 예약돼요.'])}
+   ${G('🔌 광장·버스킹 공연',['광장 영역(A~E)과 위치를 정해요.','복지과에 광장 대여 결재를 받아요.','시설팀에 전기 사용을 연락해요 (보통 쪽문 쪽).','대여 시간에 장비 설치 시간도 들어가요. 전기 문제로 늦어질 수 있으니 넉넉히 잡아요.'])}
+   ${G('🎓 학교 행사 공연',['공연 순서를 정해요.','오퍼레이팅시트, 리허설·공연 시간 시트를 제출해요.'])}
+   ${G('📅 신입생 모집 시즌 (1~2월) 예시',['1/5~1/9 활동 인원 조사','1/10~1/18 신입생 소발표회 인원 모집·확정','1/19~1/25 신소 팀 구성·셋리스트 확정','1/25~ 신소 연습 시작','2월: 총동연 행사계획서 → 복지과, 소극장 허가원 결재'])}
+   ${G('💵 회비 기준 (26년 4월)',['휴학생은 걷지 않아요.','휴동(학기 중 공연·주회·총회 참여 권리를 포기한 인원)도 회비를 걷어요.'])}
+   ${G('👤 회장이 늘 하는 일',['신입생 케어, 신입 모집 일정·파트·기준 결정','문제·이슈가 생기면 최종 결정','OB, 코칭쌤, 2분과 대표와 연락','공연 진행 서포트 (기술부, 총대)','투표 진행과 공지','임원단 업무 관리와 서포트','학기말 활동보고서(서면)와 활동명단 제출'])}
+   </div>`}
   const evs=[...S.events].sort((a,b)=>a.date.localeCompare(b.date));const fut=evs.filter(e=>e.date>=addD(today(),-14)),past=evs.filter(e=>e.date<addD(today(),-14));
   return sb+`<h1>행사·결재 일정</h1><p class="mute">행사를 추가하면 준비 단계와 대여·계획서·결과보고서 마감이 공연 날짜 기준으로 자동으로 잡혀요. 날짜는 예시라서 칸을 눌러 바로 고치면 돼요. 마감이 다가오면 홈 "오늘 할 일"에 떠요.</p>
   <div class="row" style="margin:10px 0"><button class="pri" data-a="evAdd" data-main="1">메인 업무 추가</button><button class="ghost" data-a="evAdd">일반 행사 추가</button></div>
@@ -295,12 +310,12 @@ V.pres=()=>{
 
 /* ---------- 부원 ---------- */
 V.members=()=>{
-  const ms=mem(),c=k=>ms.filter(m=>(m.status||'활동')===k).length;
+  const ms=mem(),c=k=>ms.filter(m=>(m.status||'활동')===k).length;const nosid=ms.filter(m=>!m.sid&&m.status!=='휴학');
   return `<h1>부원 명단</h1><p class="mute">총 ${ms.length}명 · 활동 ${c('활동')} · 휴동 ${c('휴동')} · 휴학 ${c('휴학')} · 4학년 ${ms.filter(m=>m.senior).length}. 회비, 출석부, 청소 명단이 모두 이 명단을 써요.</p>
-  <div class="row" style="margin:10px 0"><button class="pri" data-a="memAdd">부원 추가</button><button class="ghost" data-a="memBulk">여러 명 한 번에 추가</button><button class="ghost" data-a="sidBulk">학번 한 번에 넣기</button></div>
-  <div class="card"><table class="stack"><thead><tr><th>이름</th><th>기수</th><th>부서·직책</th><th>상태</th><th>4학년</th><th>세션</th><th>학번</th><th></th></tr></thead><tbody>
-  ${ms.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.gen?m.gen+'기':'')}</td><td>${esc([m.dept,m.role].filter(Boolean).join(' · '))}</td><td><span class="chip ${m.status==='휴학'?'bad':m.status==='휴동'?'acc':'ok'}">${esc(m.status||'활동')}</span></td><td>${m.senior?'4학년':''}</td><td>${esc(m.session||'')}</td><td>${m.sid?esc(m.sid):'<span class="mute">미등록</span>'}</td><td><button class="x" data-a="memEdit" data-id="${esc(m.id)}">수정</button></td></tr>`).join('')}
-  </tbody></table>${ms.length?'':'<p class="mute">아직 부원이 없어요.</p>'}</div>`;
+  ${nosid.length?`<div class="todo week" style="margin:10px 0"><span class="tag" style="--c:#2f8f5b">총무부</span><div class="tx"><b>학번 미등록 ${nosid.length}명</b><small>학번이 없으면 부원 출석 체크 링크로 본인 확인을 못 해요. ${esc(nosid.slice(0,6).map(m=>m.name).join(', '))}${nosid.length>6?' 외':''}</small></div><div class="ac"><button class="sm pri" data-a="sidBulk">학번 한 번에 넣기</button></div></div>`:''}
+  <div class="row" style="margin:10px 0"><button class="pri" data-a="memAdd">부원 추가</button><button class="ghost" data-a="memBulk">여러 명 한 번에 추가</button>${nosid.length?'':'<button class="ghost" data-a="sidBulk">학번 한 번에 넣기</button>'}</div>
+  <div class="mlist">${ms.map(m=>`<div class="mr"><div><b>${esc(m.name)}</b> <span class="mute">${esc(m.gen?m.gen+'기':'')}</span>${m.role?` <span class="chip acc">${esc(m.role)}</span>`:''}</div><div class="mt"><span class="chip ${m.status==='휴학'?'bad':m.status==='휴동'?'acc':'ok'}">${esc(m.status||'활동')}</span>${m.dept?`<span class="chip">${esc(m.dept)}</span>`:''}${m.session?`<span class="chip">${esc(m.session)}</span>`:''}${m.senior?'<span class="chip">4학년</span>':''}${m.sid?'':m.status==='휴학'?'':'<span class="chip bad">학번 없음</span>'}</div><button class="x" data-a="memEdit" data-id="${esc(m.id)}">수정</button></div>`).join('')}</div>
+  ${ms.length?'':'<p class="mute">아직 부원이 없어요.</p>'}`;
 };
 function memForm(m={}){form(m.id?'부원 수정':'부원 추가',[{k:'name',l:'이름',v:m.name},{k:'gen',l:'기수 (숫자)',t:'number',v:m.gen||''},{k:'dept',l:'부서',t:'select',o:['',...DEPTS()],v:m.dept||''},{k:'role',l:'직책 (예: 회장, 총무부장)',v:m.role},{k:'status',l:'상태',t:'select',o:['활동','휴동','휴학'],v:m.status||'활동'},{k:'senior',l:'4학년 (청소 명단 제외)',t:'check',v:m.senior},{k:'session',l:'세션 (보컬, 기타, 베이스, 드럼, 피아노…)',v:m.session},{k:'sid',l:'학번 (출석 체크 본인 확인용, 임원만 봐요)',v:m.sid}],
   o=>{if(!o.name)return toast('이름을 적어주세요.');if(!o.gen)o.gen='';put('members',m.id||uid(),{...m,...o})},m.id?{del:()=>del('members',m.id),delMsg:`${m.name} 님을 명단에서 지울까요?`}:{})}
@@ -363,7 +378,7 @@ function buyTable(list){const mx=Math.max(1,...list.map(b=>+b.price||0));const o
 function buyForm(b={},dept){form(b.id?'구매 항목 수정':'구매 항목 추가',[{k:'name',l:'품목',v:b.name},{k:'dept',l:'요청 부서',t:'select',o:DEPTS(),v:b.dept||dept||'총무부'},{k:'qty',l:'수량',t:'number',v:b.qty||1},{k:'price',l:'가격 (원, 총액)',t:'number',v:b.price||''},{k:'url',l:'구매 링크 (https://…)',v:b.url},{k:'why',l:'이유·메모',v:b.why},{k:'status',l:'상태',t:'select',o:BST,v:b.status||(dept==='기술부'?'후보':'요청')}],o=>put('buys',b.id||uid(),{...b,...o,date:b.date||today()}),b.id?{del:()=>del('buys',b.id)}:{})}
 
 /* ---------- 기술부 ---------- */
-V.tech=()=>subBar('tech',[['gear','장비'],['patch','공연별 채널표'],['cand','악기·장비 후보'],['mix','곡별 믹서 세팅'],['stage','배치·연결'],['old','구 믹서 사용법']])+(TECH[SUB.tech]||TECH.gear)();
+V.tech=()=>subBar('tech',[['patch','공연 채널표'],['stage','무대 세팅 순서'],['mix','곡별 믹서 세팅'],['gear','장비'],['cand','살 것 후보']].concat(SUB.tech==='old'?[['old','예전 믹서 사용법']]:[]))+(TECH[SUB.tech]||TECH.gear)();
 const TECH={};
 const GST=['정상','점검 필요','수리중','고장','구매 필요'];
 TECH.gear=()=>{const cats=[...new Set(S.gear.map(g=>g.cat||'기타'))].sort();
@@ -389,11 +404,12 @@ TECH.mix=()=>{
   <div class="row" style="margin:10px 0"><button class="pri" data-a="songAdd">곡 추가</button><button class="ghost" data-a="songBulk">셋리스트 한 번에 추가</button>${s?`<button class="ghost" data-a="knobMode">${editKnobs?'수정 끝내기':'노브 수정'}</button><button class="ghost" data-a="songDup">복제</button><button class="ghost" data-a="nMix">세팅 공지 만들기</button><button class="x" data-a="songEdit">이름·메모</button>`:''}</div>
   <div class="songs">${ss.map(x=>`<button class="${x.id===sel.song?'on':''}" data-a="songSel" data-id="${esc(x.id)}">${x.preset?'★ ':''}${x.order?esc(x.order)+'. ':''}${esc(x.name)}</button>`).join('')}</div>
   ${s?`<div class="desk"><div class="row" style="margin-bottom:8px"><b class="sp" style="font-size:18px">${esc(s.name)}</b><span style="color:#a9adb6;font-size:13px">${esc(s.show||'')}</span></div><div class="strips">${(s.chs||[]).map((c,i)=>`<div class="strip"><div class="ch">${esc(c.ch)}</div><div class="src">${esc(c.src)}</div>${PRM.map(([k,l,col])=>`<div class="kw">${knob(c[k],col,c.ch+' '+l)}<small>${l}</small>${editKnobs?`<select aria-label="${esc(c.ch+' '+l)}" data-c="knob" data-i="${i}" data-k="${k}">${['',...POS].map(p=>`<option ${p===(c[k]||'')?'selected':''} value="${p}">${p||'–'}</option>`).join('')}</select>`:`<div class="v">${esc(c[k]||'–')}</div>`}</div>`).join('')}</div>`).join('')}</div>${LEG}</div>
-  ${s.memo?`<div class="note" style="margin-top:10px">${esc(s.memo)}</div>`:''}`:'<p class="mute">곡이 없어요. "곡 추가"를 누르면 기본값 세팅으로 시작해요.</p>'}`;
+  ${s.memo?`<div class="note" style="margin-top:10px">${esc(s.memo)}</div>`:''}`:'<p class="mute">곡이 없어요. "곡 추가"를 누르면 기본값 세팅으로 시작해요.</p>'}
+  <p style="margin-top:16px"><button class="ghost sm" data-a="sub" data-v="tech" data-k="old">노브 읽는 법 · 예전 믹서 사용법 (2024)</button></p>`;
 };
 TECH.stage=()=>{const cp=curPatch();const pc=cp?patchCables(cp.rows):null;const cabs=pc?[...pc.cables.map(c=>({type:c.type+' '+c.len,qty:c.qty})),...pc.dev]:((get('config','patch')||{}).cables||[]);const ck=getChecks();
   const STEPS2=['STEREO OUT (L·R) → 2채널 DI 에 하나씩 연결','2채널 DI: PAD 스위치(-15dB) 누르기, 노이즈 있으면 GROUND LIFT','2채널 DI → XLR 14M 두 줄로 극장 인터페이스 패널에 연결','AUX3 → TS 모니터용 선 → 큐브 앰프 MIC/LINE 채널 (큐브는 LINE 모드, 마스터 볼륨 12시)','큐브(S1 모니터)는 피아노 채널만 AUX3 올리기','스트링 거치대 볼트 세게 조여서 고정','기타 55선은 어깨선이 안 꼬이게 꽂기','멀티탭 3개: 짧은 3구 → 콘센트(베이스 앰프, 이펙터 전원, 멀티탭 연장)','연장 멀티탭 1: S1 전원, S2 전원, 멀티탭 연장','연장 멀티탭 2: 앰프, 믹서, 큐브 앰프','블루투스 리시버(YET-R21)는 15/16 채널 ON → 빨간 똑딱이 → 슬라이더 올리기. 안 나오면 접지 부분을 살살 돌려보기'];
-  return `<h1>무대 배치와 연결</h1><p class="mute">2026 공연 배치도예요. 채널표는 공연별로 따로 관리해요.</p>
+  return `<h1>무대 세팅 순서</h1><p class="mute">공연 당일 이 순서대로 체크하면서 세팅해요. 챙길 케이블은 가장 가까운 공연의 채널표에서 자동으로 세요.</p>
   <svg class="stage" viewBox="80 40 1000 740" role="img" aria-label="무대 배치도">
    <path class="o" d="M100 130H530M640 80H1015V600M100 130V640L250 690M1015 600L880 680"/>
    <rect class="bl" x="535" y="105" width="50" height="45"/><text x="560" y="98">앰프</text><rect class="bl" x="605" y="108" width="55" height="40"/><text x="633" y="98">믹서</text>
@@ -433,14 +449,17 @@ V.plan=()=>{const cl=cleanCfg();const ms=mem();const rest=!!cl.rest;const out=m=
   const rows=[...(cl.rows||[])].sort((a,b)=>a.d.localeCompare(b.d));const dn=rows.filter(r=>cl.done?.[r.d]).length;
   const st=rows.length&&rows[rows.length-1].d>=today()?addD(rows[rows.length-1].d,1):today(),days=cl.days||[2,4],cnt=cl.count||10;
   const sem=semOf(rows[0]?.d||st);const {c}=cleanCount(cleanPast(cl),sem);const notYet=el.filter(m=>!c[m.id]);
-  return `<h1>동방 청소 명단</h1><p class="mute">4학년과 휴학생은 자동으로 빠져요. 대상 ${el.length}명 · 제외 ${ex.length}명${ex.length?` (${esc(ex.map(m=>m.name).join(', '))})`:''}</p>
-  <p class="mute">${esc(semName(sem))}에 아직 청소 안 한 사람 ${notYet.length}명${notYet.length&&notYet.length<=25?`: ${esc(notYet.map(nm).join(', '))}`:''}. 새 명단은 이 사람들부터 넣어요.</p>
-  <div class="card" style="margin:12px 0"><h3>명단 만들기</h3><div class="g2" style="gap:8px"><label class="f"><span>시작일</span><input type="date" id="cl_s" value="${esc(st)}"></label><label class="f"><span>회차 수 (기존 엑셀은 10회차)</span><input type="number" id="cl_c" inputmode="numeric" min="1" max="40" value="${cnt}"></label></div>
+  const mk=`<div class="g2" style="gap:8px"><label class="f"><span>시작일</span><input type="date" id="cl_s" value="${esc(st)}"></label><label class="f"><span>회차 수 (기존 엑셀은 10회차)</span><input type="number" id="cl_c" inputmode="numeric" min="1" max="40" value="${cnt}"></label></div>
    <div class="row" style="margin-bottom:10px"><span class="k">청소 요일</span>${[1,2,3,4,5,6,0].map(d=>`<label class="row" style="gap:4px"><input type="checkbox" class="cl_d" value="${d}" ${days.includes(d)?'checked':''}>${DOW[d]}</label>`).join('')}</div>
-   <div class="row"><label class="f" style="width:140px"><span>한 팀 인원</span><select id="cl_n">${[1,2,3].map(n=>`<option ${n===(cl.size||2)?'selected':''}>${n}</option>`).join('')}</select></label><label class="row" style="gap:6px"><input type="checkbox" id="cl_mix" ${cl.mix!==false?'checked':''}> 선후배 섞기</label><label class="row" style="gap:6px"><input type="checkbox" id="cl_rest" ${cl.rest?'checked':''}> 휴동도 제외</label><span class="sp"></span><button class="ghost" data-a="cleanSet">공휴일·연락처</button><button class="pri" data-a="cleanGen">${rows.length?'새 명단 만들기':'만들기'}</button></div>
-   <p class="mute" style="margin-top:8px">공휴일과 겹치는 날은 다음 날로 미루고, 다음 날도 쉬는 날이면 그 회차는 건너뛰어요. 이번 학기에 청소를 덜 한 사람부터 뽑고, 지난 명단은 기록으로 남아요.</p></div>
-  ${rows.length?`<div class="row" style="margin-bottom:8px"><b class="sp">${esc(cleanTitle(rows))} · 완료 ${dn}/${rows.length}</b><button class="pri" data-a="cleanXlsx">엑셀로 받기 (동방 부착용)</button><button data-a="nClean">청소 명단 공지</button><button class="ghost" data-a="nToday">오늘 당번 알림</button><button class="ghost" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button></div>
-  <div class="card"><table class="stack"><thead><tr><th>순번</th><th>날짜</th><th>청소인원</th><th>완료</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${cl.done?.[r.d]?'done':''}"><td>${i+1}</td><td>${r.d===today()?'<b>':''}${esc(mds(r.d))}${r.d===today()?' (오늘)</b>':''}</td><td>${esc(r.ids.map(i=>nm(mById(i))).join(', '))}</td><td><input type="checkbox" aria-label="완료" data-c="cleanDone" data-d="${esc(r.d)}" ${cl.done?.[r.d]?'checked':''}></td><td><button class="x" data-a="cleanEdit" data-d="${esc(r.d)}">바꾸기</button></td></tr>`).join('')}</tbody></table></div>`:''}`};
+   <div class="row"><label class="f" style="width:140px"><span>한 팀 인원</span><select id="cl_n">${[1,2,3].map(n=>`<option ${n===(cl.size||2)?'selected':''}>${n}</option>`).join('')}</select></label><label class="row" style="gap:6px"><input type="checkbox" id="cl_mix" ${cl.mix!==false?'checked':''}> 선후배 섞기</label><label class="row" style="gap:6px"><input type="checkbox" id="cl_rest" ${cl.rest?'checked':''}> 휴동도 제외</label><span class="sp"></span><button class="ghost" data-a="cleanSet">공휴일·연락처</button><button class="pri" data-a="cleanGen">명단 만들기</button></div>
+   <p class="mute" style="margin-top:8px">대상 ${el.length}명 (4학년·휴학생 ${ex.length}명 제외). ${esc(semName(sem))}에 아직 안 한 ${notYet.length}명부터 넣어요. 공휴일이면 다음 날로 미루고, 지난 명단은 기록으로 남아요.</p>`;
+  const T=today(),next=rows.find(r=>r.d>=T&&!cl.done?.[r.d]),late=rows.filter(r=>r.d<T&&!cl.done?.[r.d]);
+  if(!rows.length)return `<h1>동방 청소 명단</h1><p class="mute">시작일과 요일만 고르면 이번 학기에 덜 한 사람부터 팀을 짜요. 엑셀(동방 부착용)과 공지 글도 바로 나와요.</p><div class="card" style="margin:12px 0">${mk}</div>`;
+  return `<h1>동방 청소 명단</h1><p class="mute">${esc(cleanTitle(rows))} · 완료 ${dn}/${rows.length}${late.length?` · <b style="color:var(--bad)">인증 확인 안 된 ${late.length}회</b>`:''}</p>
+  ${next?`<div class="card hot" style="margin:10px 0"><div class="k">${next.d===T?'오늘 당번':'다음 당번'} · ${esc(mds(next.d))}</div><div class="big" style="font-size:24px">${esc(next.ids.map(i=>nm(mById(i))).join(', '))}</div><div class="row"><button class="pri sm" data-a="nToday">당번 알림 복사</button><button class="ghost sm" data-a="cleanQ" data-d="${esc(next.d)}">청소 완료</button></div></div>`:''}
+  <div class="row" style="margin-bottom:8px"><button class="ghost sm" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button><button class="ghost sm" data-a="nClean">전체 명단 공지 복사</button><button class="ghost sm" data-a="cleanXlsx">엑셀로 받기 (동방 부착용)</button></div>
+  <div class="clist">${rows.map((r,i)=>{const d=!!cl.done?.[r.d];return `<label class="cr ${d?'done':''} ${r.d===T?'today':''} ${!d&&r.d<T?'late':''}"><input type="checkbox" aria-label="완료" data-c="cleanDone" data-d="${esc(r.d)}" ${d?'checked':''}><span class="n">${i+1}</span><span class="d">${esc(mds(r.d))}${r.d===T?' 오늘':''}</span><span class="w">${esc(r.ids.map(i=>nm(mById(i))).join(', '))}</span><button class="x" data-a="cleanEdit" data-d="${esc(r.d)}">바꾸기</button></label>`}).join('')}</div>
+  <details class="card" style="margin-top:14px"><summary><b>새 명단 만들기</b> <span class="mute">· 지금 명단은 ${esc(mds(rows[rows.length-1].d))}에 끝나요</span></summary><div style="margin-top:12px">${mk}</div></details>`};
 
 /* ---------- 편집부 ---------- */
 V.edit=()=>{const s=ST();const shows=[...new Set(S.videos.map(v=>v.show))];const dates={};S.videos.forEach(v=>dates[v.show]=v.date||'');shows.sort((a,b)=>String(dates[b]).localeCompare(dates[a]));
