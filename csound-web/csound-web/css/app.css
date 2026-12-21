@@ -126,3 +126,22 @@ dialog form,dialog .in{padding:18px}
 #mpart{color:var(--mute);font-style:italic;min-height:1.5em}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+/* 공연별 채널표 (엑셀 모양) */
+.ptab{min-width:680px;background:#fff;color:#111;border:1.5px solid #222}
+.ptab th,.ptab td{border:1px solid #222;color:#111;text-align:center;padding:6px 8px;font-size:15px}
+.ptab th{font-weight:700;color:#111}.ptab th small{color:#888;font-weight:500}
+.ptab .pch{font-weight:800;font-size:16px}
+.ptab .pchain{padding:0}
+.ptab .chain{display:flex;min-height:38px}
+.ptab .chain span{flex:1;display:flex;align-items:center;justify-content:center;padding:4px 6px;border-left:1px solid #222;font-size:14px}
+.ptab .chain span:first-child{border-left:0}
+.ptab .chain span.y{background:#ffef1f;font-weight:600}
+.ptab .chain span.same{background:#f3f3f3;color:#888;font-size:13px}
+.ptab .psrc{font-weight:700}
+.ptab .psrc small{display:block;font-weight:500;font-size:12px;color:#556}
+.ptab .psrc small.bad{color:#c0262c}
+.ptab .pact{white-space:nowrap;padding:2px}
+.ptab .pact button{color:#333;min-height:30px;padding:2px 6px}
+.tl .it .due{display:flex;gap:6px;align-items:center}
+.tl .it .due input{width:auto;min-height:34px;padding:4px 6px;font-size:14px}
+@media(max-width:600px){.tl .it{grid-template-columns:auto 1fr;}.tl .it .due{grid-column:2}}
