@@ -479,7 +479,7 @@ function patchTable(p,edit){const G=groupLines(p.rows);
 TECH.patch=()=>{const ps=patchesSorted();if(!sel.patch||!get('patches',sel.patch))sel.patch=curPatch()?.id||'';const p=get('patches',sel.patch);
   const hasSeed=S.patches.some(x=>x.seed);const legacy=(get('config','patch')?.rows||[]).length&&!S.patches.some(x=>x.seed==='legacy');
   return `<h1>공연별 믹서 채널표</h1><p class="mute">세팅 전에 보고 단톡에 올리는 표예요. 공연마다 따로 저장되고, 고칠 때마다 변경 기록이 남아요. 제품 칸의 악기·마이크는 장비 목록과 연결돼요.</p>
-  <div class="row" style="margin:10px 0"><button class="pri" data-a="ptNew">새 공연 채널표</button><button class="ghost" data-a="chBuild">편성으로 자동 만들기</button>${!hasSeed?'<button class="ghost" data-a="ptSeed">26 신소·버스킹 표 불러오기</button>':''}${legacy?'<button class="ghost" data-a="ptLegacy">예전 채널표 옮기기</button>':''}</div>
+  <div class="row" style="margin:10px 0"><button class="pri" data-a="ptNew">새 공연 채널표</button><button class="ghost" data-a="chBuild">편성으로 자동 만들기</button>${!hasSeed?'<button class="ghost" data-a="ptSeed">26 신소·버스킹·정기 표 불러오기</button>':''}${legacy?'<button class="ghost" data-a="ptLegacy">예전 채널표 옮기기</button>':''}</div>
   ${ps.length?`<div class="songs">${ps.map(x=>`<button class="${x.id===sel.patch?'on':''}" data-a="ptSel" data-id="${esc(x.id)}">${esc(x.title||'이름 없음')}${x.date?' · '+esc(mds(x.date)):''}</button>`).join('')}</div>`:'<p class="mute">아직 채널표가 없어요.</p>'}
   ${p?patchView(p):''}`};
 function patchView(p){const w=patchWarn(p);const {cables,dev}=patchCables(p.rows);const ev=p.eventId&&get('events',p.eventId);const log=[...(p.log||[])].reverse();
@@ -555,7 +555,10 @@ A.ptSeed=async()=>{if(!ready('patches')||!ready('gear'))return;const mic=id=>see
   const at=nowIso();
   await put('patches','p-26sinso',{title:'26 신소',date:e1?.date||'',eventId:e1?.id||'',rows:sinso,memo:'',made:today(),seed:'xlsx',log:[{at,what:'엑셀(26신소_믹서채널_최종)에서 옮김'}]});
   await put('patches','p-26busk',{title:'26 버스킹',date:e2?.date||'',eventId:e2?.id||'',rows:busk,memo:bmemo,made:today(),seed:'xlsx',log:[{at,what:'엑셀(26믹서채널 · 26_버스킹 시트)에서 옮김'}]});
-  sel.patch='p-26sinso';toast('26 신소, 26 버스킹 채널표를 넣었어요. 날짜가 비어 있으면 "이름·날짜·메모"에서 넣어주세요.');draw()};
+  const e3=S.events.find(e=>e.type==='정기공연'&&/^2026/.test(e.date||''));
+  const jeong=[L('ch1','','','곡에 따라 코러스'),L('ch2','','S2','스트링'),L('ch3','','M1','V1',mic('g-e845')),L('ch4','','M2','V2',mic('g-e845')),L('ch5','','M3','V3·코러스(Etc.)',mic('g-e845')),L('ch6','','C',''),L('ch7','','G1',''),L('ch8','','G2',''),L('ch9/10','','B','베이스'),L('ch11/12','','E','일렉'),L('ch13/14','','S1','피아노'),L('ch15/16','','','')];
+  await put('patches','p-26jeong',{title:'26 정기공연',date:e3?.date||'',eventId:e3?.id||'',rows:jeong,memo:'총대 구글시트(믹서 세팅표·믹서 세팅 저장 탭)의 채널 배치를 옮겼어요. 연결(선 길이·DI)은 시트에 없어서 비어 있어요.\nFX-RTN 모든 곡에서 -5\n볼륨은 +가 안 붙어 있으면 - 예요.',made:today(),seed:'sheet',log:[{at,what:'총대 구글시트(26 정기공연)에서 채널 배치만 옮김'}]});
+  sel.patch='p-26sinso';toast('26 신소, 26 버스킹, 26 정기공연 채널표를 넣었어요. 날짜가 비어 있으면 "이름·날짜·메모"에서 넣어주세요.');draw()};
 A.ptLegacy=()=>{const o=get('config','patch');const rows=(o.rows||[]).map(r=>({ch:r.ch,chain:String(r.chain||'').split(/\s*→\s*/).join(', '),src:r.src||'',note:r.note||'',gear:guessGear(r.src)}));const id='p-legacy';
   put('patches',id,{title:o.title||'예전 채널표',date:'',eventId:'',rows,memo:'',made:o.made||today(),seed:'legacy',log:[{at:nowIso(),what:'예전 채널표(배치·연결 탭)에서 옮김'}]});sel.patch=id;draw()};
 A.ptGo=d=>{const p=S.patches.find(x=>x.eventId===d.id);if(p){sel.patch=p.id;SUB.tech='patch';editPatch=false;if(location.hash!=='#tech')location.hash='tech';else draw()}else A.ptNew({ev:d.id})};
