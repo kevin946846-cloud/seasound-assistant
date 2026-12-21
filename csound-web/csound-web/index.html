@@ -515,7 +515,11 @@ V.plan=()=>{const cl=cleanCfg();const ms=mem();const rest=!!cl.rest;const out=m=
   if(!rows.length)return `<h1>동방 청소 명단</h1><p class="mute">시작일과 요일만 고르면 이번 학기에 덜 한 사람부터 팀을 짜요. 엑셀(동방 부착용)과 공지 글도 바로 나와요.</p><div class="card" style="margin:12px 0">${mk}</div>`;
   return `<h1>동방 청소 명단</h1><p class="mute">${esc(cleanTitle(rows))} · 완료 ${dn}/${rows.length}${late.length?` · <b style="color:var(--bad)">인증 확인 안 된 ${late.length}회</b>`:''}</p>
   ${next?`<div class="card hot" style="margin:10px 0"><div class="k">${next.d===T?'오늘 당번':'다음 당번'} · ${esc(mds(next.d))}</div><div class="big" style="font-size:24px">${esc(next.ids.map(i=>nm(mById(i))).join(', '))}</div><div class="row"><button class="pri sm" data-a="nToday">당번 알림 복사</button><button class="ghost sm" data-a="cleanQ" data-d="${esc(next.d)}">청소 완료</button></div></div>`:''}
-  <div class="row" style="margin-bottom:8px"><button class="ghost sm" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button><button class="ghost sm" data-a="nClean">전체 명단 공지 복사</button><button class="ghost sm" data-a="cleanXlsx">엑셀로 받기 (동방 부착용)</button><button class="ghost sm" data-a="cleanClear">명단 지우기</button></div>
+  <div class="row" style="margin:14px 0 8px"><b class="sp">청소 명단표</b><button class="pri sm" data-a="cleanImg">이미지로 저장·공유</button><button class="ghost sm" data-a="cleanShuffle">랜덤 섞기</button></div>
+  <div class="ctab-wrap"><table class="ctab"><caption>${esc(cleanTitle(rows))}<small>수정일 ${esc(today())}</small></caption><thead><tr><th>순번</th><th>날짜</th><th colspan="2">청소인원</th><th>출석</th></tr></thead><tbody>${rows.map((r,i)=>{const n=r.ids.map(x=>nm(mById(x)));return `<tr class="${r.d===T?'today':''}"><td>${i+1}</td><td>${esc(cleanDay(r.d))}</td>${n.length>2?`<td colspan="2">${esc(n.join(', '))}</td>`:`<td>${esc(n[0]||'')}</td><td>${esc(n[1]||'')}</td>`}<td>${cl.done?.[r.d]?'✓':''}</td></tr>`}).join('')}</tbody></table>
+  <details class="ctab-more"><summary>청소 체크리스트 · 유의사항</summary><ol>${CLEAN_LIST.map(t=>`<li>${esc(t)}</li>`).join('')}</ol><ol class="rules">${cleanRules(cl).map(t=>`<li>${esc(t)}</li>`).join('')}</ol></details></div>
+  <h3 style="margin:16px 0 8px">완료 체크</h3>
+  <div class="row" style="margin-bottom:8px"><button class="ghost sm" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button><button class="ghost sm" data-a="nClean">전체 명단 공지 복사</button><button class="ghost sm" data-a="cleanClear">명단 지우기</button></div>
   <div class="clist">${rows.map((r,i)=>{const d=!!cl.done?.[r.d];return `<label class="cr ${d?'done':''} ${r.d===T?'today':''} ${!d&&r.d<T?'late':''}"><input type="checkbox" aria-label="완료" data-c="cleanDone" data-d="${esc(r.d)}" ${d?'checked':''}><span class="n">${i+1}</span><span class="d">${esc(mds(r.d))}${r.d===T?' 오늘':''}</span><span class="w">${esc(r.ids.map(i=>nm(mById(i))).join(', '))}</span><button class="x" data-a="cleanEdit" data-d="${esc(r.d)}">바꾸기</button></label>`}).join('')}</div>
   <details class="card" style="margin-top:14px"><summary><b>새 명단 만들기</b> <span class="mute">· 지금 명단은 ${esc(mds(rows[rows.length-1].d))}에 끝나요</span></summary><div style="margin-top:12px">${mk}</div></details>`};
 
@@ -960,6 +964,34 @@ A.cleanSet=()=>{const cl=cleanCfg();const k=semOf(cleanFirst($('#cl_s')?.value||
    o=>{const hol=o.hol.split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));const tt={start:o.start,mid1:o.mid1,mid2:o.mid2,fin1:o.fin1,fin2:o.fin2};put('config','clean',{...cl,contact:o.contact,hol,terms:{...(cl.terms||{}),[k]:tt}})},
    {note:'방학, 중간·기말고사 2주 전부터 시험 끝날 때까지, 공휴일에는 청소 날짜를 넣지 않아요. 학사일정이 나오면 날짜를 맞춰주세요. 지금 값이 학사일정과 같은지 꼭 확인해주세요.'})};
 A.cleanClear=()=>sure('지금 청소 명단을 지울까요? 지난 기록(누가 몇 번 했는지)은 남아요.',()=>{const cl=cleanCfg();put('config','clean',{...cl,hist:cleanPast(cl,today()),rows:[],done:{},end:null})});
+const cleanDay=d=>{const x=pd(d);return `${x.getMonth()+1}월 ${x.getDate()}일 (${DOW[x.getDay()]})`};
+A.cleanShuffle=()=>sure('같은 사람들로 팀을 랜덤으로 다시 섞을까요? 완료 체크한 회차와 지난 날짜는 그대로 둬요.',()=>{const cl=clone(cleanCfg());const T=today();
+  const open=cl.rows.filter(r=>r.d>=T&&!cl.done?.[r.d]);if(open.length<2)return toast('섞을 회차가 부족해요.');
+  const ids=open.flatMap(r=>r.ids);let best=null;
+  for(let t=0;t<50;t++){const a=[...ids];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}let k=0;const teams=open.map(r=>a.slice(k,k+=r.ids.length));if(teams.every(x=>new Set(x).size===x.length)){best=teams;break}}
+  if(!best)return toast('섞지 못했어요. 다시 눌러주세요.');open.forEach((r,i)=>r.ids=best[i]);put('config','clean',cl);toast(`${open.length}회차를 랜덤으로 섞었어요.`)});
+function wrapText(x,t,w){const out=[];String(t).split('\n').forEach(par=>{let line='';for(const ch of par){if(x.measureText(line+ch).width>w&&line){out.push(line);line=ch}else line+=ch}out.push(line)});return out}
+async function cleanCanvas(cl){try{await document.fonts?.ready}catch(e){}
+  const rows=[...cl.rows].sort((a,b)=>a.d.localeCompare(b.d));const F='Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  const P=24,W=720,RH=40,C=[60,150,190,190,130];const cv=document.createElement('canvas'),dpr=2;
+  const meas=document.createElement('canvas').getContext('2d');meas.font=`500 14px ${F}`;const rules=cleanRules(cl).map((t,i)=>`${i+1}. ${t}`);const rl=rules.flatMap(t=>wrapText(meas,t,W-24));
+  const H=P+60+30+36+rows.length*RH+30+36+CLEAN_LIST.length*32+30+36+rl.length*22+24+P;
+  cv.width=(W+P*2)*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.fillStyle='#fff';x.fillRect(0,0,W+P*2,H);x.textBaseline='middle';
+  const box=(bx,by,bw,bh,fill)=>{if(fill){x.fillStyle=fill;x.fillRect(bx,by,bw,bh)}x.strokeStyle='#555';x.lineWidth=1;x.strokeRect(bx+.5,by+.5,bw,bh)};
+  const txt=(t,cx,cy,w,size=15,bold=false,align='center',color='#111')=>{t=String(t??'');let sz=size;x.font=`${bold?700:500} ${sz}px ${F}`;while(sz>9&&x.measureText(t).width>w-10){sz--;x.font=`${bold?700:500} ${sz}px ${F}`}x.fillStyle=color;x.textAlign=align;x.fillText(t,align==='left'?cx+10:cx,cy)};
+  let y=P;box(P,y,W,60,'#DDEBF7');txt(cleanTitle(rows),P+W/2,y+30,W,22,true);y+=60;
+  x.font=`500 13px ${F}`;x.fillStyle='#777';x.textAlign='right';x.fillText('수정일 '+today(),P+W,y+15);y+=30;
+  const hd=['순번','날짜','청소인원','','출석'];let cx=P;[[0,1],[1,1],[2,2],[4,1]].forEach(([i,n])=>{const w=C.slice(i,i+n).reduce((a,b)=>a+b,0);box(cx,y,w,36,'#F2F2F2');txt(hd[i],cx+w/2,y+18,w,15,true);cx+=w});y+=36;
+  rows.forEach((r,i)=>{const n=r.ids.map(id=>nm(mById(id)));let cx=P;const cell=(w,t,b)=>{box(cx,y,w,RH);txt(t,cx+w/2,y+RH/2,w,16,b);cx+=w};
+   cell(C[0],i+1);cell(C[1],cleanDay(r.d),true);if(n.length>2)cell(C[2]+C[3],n.join(', '));else{cell(C[2],n[0]||'');cell(C[3],n[1]||'')}cell(C[4],cl.done?.[r.d]?'✓':'');y+=RH});
+  y+=30;box(P,y,W,36,'#E2EFDA');txt('청소 체크리스트',P+W/2,y+18,W,17,true);y+=36;
+  CLEAN_LIST.forEach((t,i)=>{box(P,y,C[0],32);txt(i+1,P+C[0]/2,y+16,C[0],15);box(P+C[0],y,W-C[0],32);txt(t,P+C[0],y+16,W-C[0],15,false,'left');y+=32});
+  y+=30;box(P,y,W,36,'#FFF2CC');txt('청소 하는 방법 및 유의사항',P+W/2,y+18,W,17,true);y+=36;
+  box(P,y,W,rl.length*22+24);x.font=`500 14px ${F}`;x.fillStyle='#222';x.textAlign='left';rl.forEach((l,k)=>x.fillText(l,P+12,y+12+11+k*22));
+  return cv}
+A.cleanImg=async()=>{const cl=cleanCfg();if(!cl.rows?.length)return;const cv=await cleanCanvas(cl);const url=cv.toDataURL('image/png');const name=cleanTitle([...cl.rows].sort((a,b)=>a.d.localeCompare(b.d)))+'.png';
+  info('청소 명단 이미지',`<p class="mute">단톡이나 동방에 붙일 이미지예요. 폰에서는 "공유"로 카톡에 바로 보낼 수 있어요.</p><img src="${url}" alt="청소 명단표" style="width:100%;border:1px solid var(--line);border-radius:8px;background:#fff"><div class="row end" style="margin-top:10px"><button class="ghost" data-a="cleanXlsx">엑셀로 받기</button><a class="btn" id="imgdl" download="${esc(name)}" href="${url}" style="text-decoration:none">이미지 저장</a><button class="pri" id="imgsh">공유</button></div>`);
+  $('#imgsh').onclick=()=>cv.toBlob(async b=>{const f=new File([b],name,{type:'image/png'});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:name})}catch(e){}}else{$('#imgdl').click();toast('이 기기는 바로 공유가 안 돼서 이미지로 저장했어요.')}},'image/png')};
 let cleanFixed=false;function fixSeedClean(){if(cleanFixed||mode==='loading')return;cleanFixed=true;const cl=get('config','clean');if(cl&&cl.made==='2026-12-20'&&cl.end==='2027-01-16'&&!cl.count&&!Object.values(cl.done||{}).some(Boolean)&&(cl.rows||[]).length)put('config','clean',{...cl,rows:[],done:{},end:null,days:[2,4],size:2,count:10})}
 const loadXL=()=>window.ExcelJS?Promise.resolve(window.ExcelJS):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';sc.onload=()=>ok(window.ExcelJS);sc.onerror=()=>no(new Error('엑셀 도구를 불러오지 못했어요.'));document.head.appendChild(sc)});
 A.cleanXlsx=async()=>{const cl=cleanCfg();const rows=[...cl.rows].sort((a,b)=>a.d.localeCompare(b.d));if(!rows.length)return;toast('엑셀 만드는 중…');
