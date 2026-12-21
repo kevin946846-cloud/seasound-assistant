@@ -522,12 +522,12 @@ V.plan=()=>{const cl=cleanCfg();const ms=mem();const rest=!!cl.rest;const out=m=
 /* ---------- 편집부 ---------- */
 V.edit=()=>{const s=ST();const shows=[...new Set(S.videos.map(v=>v.show))];const dates={};S.videos.forEach(v=>dates[v.show]=v.date||'');shows.sort((a,b)=>String(dates[b]).localeCompare(dates[a]));
   const cafe=httpsOnly(s.cafe);
-  return `<h1>공연 영상 업로드</h1><p class="mute">카톡방에 올라온 영상을 받았는지, 네이버 카페와 인스타에 올렸는지 곡별로 체크해요.</p>
+  return `<h1>공연 영상 업로드</h1><p class="mute">곡마다 <b>카페에 올리기</b>를 누르면 제목·가수명·세션이 채워진 글이 만들어지고, 폰에 있는 영상을 골라 네이버 카페 앱으로 바로 보낼 수 있어요.</p>
   <div class="row" style="margin:10px 0"><button class="pri" data-a="showAdd">공연 추가 (셋리스트 붙여넣기)</button><button class="ghost" data-a="vidAdd">곡 하나 추가</button>${cafe?`<a class="btn" style="text-decoration:none" href="${esc(cafe)}">네이버 카페 열기</a>`:'<a href="#set">설정에서 카페 주소 넣기</a>'}</div>
   ${shows.map(sh=>{const vs=S.videos.filter(v=>v.show===sh).sort((a,b)=>(+a.order||0)-(+b.order||0));const up=vs.filter(v=>v.cafe).length,rc=vs.filter(v=>v.recv).length;
    return `<div class="card" style="margin-bottom:14px"><div class="row"><h3 class="sp">${esc(sh)} <span class="mute">${esc(mds(dates[sh]))}</span></h3><span class="chip ${up===vs.length?'ok':'acc'}">카페 ${up}/${vs.length}</span><button class="sm ghost" data-a="nVidReq" data-show="${esc(sh)}">영상 요청 공지</button></div>
    <div class="bar" style="margin:8px 0"><i style="width:${vs.length?up/vs.length*100:0}%"></i></div><p class="mute">영상 받음 ${rc}/${vs.length}</p>
-   <table class="stack"><thead><tr><th>곡</th><th>영상 받음</th><th>카페</th><th>인스타</th><th></th></tr></thead><tbody>${vs.map(v=>`<tr class="${v.cafe?'done':''}"><td><b>${esc(v.order?v.order+'. ':'')}${esc(v.song)}</b>${v.team?` <small class="mute">${esc(v.team)}</small>`:''}${httpsOnly(v.url)?` <a href="${esc(v.url)}">글</a>`:''}</td>${['recv','cafe','insta'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-c="vid" data-k="${k}" data-id="${esc(v.id)}" ${v[k]?'checked':''}></td>`).join('')}<td><button class="x" data-a="cafeText" data-id="${esc(v.id)}">카페 글</button><button class="x" data-a="vidEdit" data-id="${esc(v.id)}">수정</button></td></tr>`).join('')}</tbody></table></div>`}).join('')||'<p class="mute">공연이 없어요.</p>'}`};
+   <table class="stack"><thead><tr><th>곡</th><th>영상 받음</th><th>카페</th><th>인스타</th><th></th></tr></thead><tbody>${vs.map(v=>`<tr class="${v.cafe?'done':''}"><td><b>${esc(v.order?v.order+'. ':'')}${esc(v.song)}</b>${v.artist?` <small class="mute">${esc(v.artist)}</small>`:''}${v.team?` <small class="mute">· ${esc(v.team)}</small>`:''}${v.session?'':' <small class="chip acc">세션 미입력</small>'}${httpsOnly(v.url)?` <a href="${esc(v.url)}">글</a>`:''}</td>${['recv','cafe','insta'].map(k=>`<td><input type="checkbox" aria-label="${k}" data-c="vid" data-k="${k}" data-id="${esc(v.id)}" ${v[k]?'checked':''}></td>`).join('')}<td><button class="x" data-a="cafeUp" data-id="${esc(v.id)}">카페에 올리기</button><button class="x" data-a="vidEdit" data-id="${esc(v.id)}">수정</button></td></tr>`).join('')}</tbody></table></div>`}).join('')||'<p class="mute">공연이 없어요.</p>'}`};
 
 /* ---------- 설정 ---------- */
 V.set=()=>{const s=ST();return `<h1>설정</h1><div class="card"><div class="g2" style="gap:8px">
@@ -540,6 +540,7 @@ V.set=()=>{const s=ST();return `<h1>설정</h1><div class="card"><div class="g2"
  <label class="f"><span>학기 회비 기본 금액</span><input id="st_dues" inputmode="numeric" value="${esc(s.dues)}"></label>
  <label class="f"><span>입금 계좌 (공지에 들어가요)</span><input id="st_account" value="${esc(s.account)}" placeholder="예: 모임통장 계좌번호와 예금주"></label>
  <label class="f"><span>네이버 카페 주소</span><input id="st_cafe" value="${esc(s.cafe)}" placeholder="https://cafe.naver.com/..."></label>
+ <label class="f"><span>카페 공연 영상 게시판 주소 (편집부 업로드 때 바로 열려요)</span><input id="st_cafeBoard" value="${esc(s.cafeBoard||'')}" placeholder="게시판을 열고 주소창 주소를 복사해 넣기"></label>
  <label class="f"><span>부원 출석 체크 링크 (비우면 이 사이트의 /check)</span><input id="st_checkUrl" value="${esc(s.checkUrl===CHECK_URL?'':s.checkUrl||'')}" placeholder="${esc(CHECK_URL||'https://...')}"></label>
  <label class="f"><span>부서 목록 (쉼표로 구분)</span><input id="st_depts" value="${esc(s.depts)}"></label>
  </div><div class="row end"><button class="pri" data-a="setSave">저장</button></div></div>
@@ -989,13 +990,36 @@ A.cleanPaste=()=>form('청소 인증 카톡 붙여넣기',[{k:'tx',l:'공지방 
    const hit=cl.rows.filter(r=>!cl.done[r.d]&&r.ids.some(i=>{const m=mById(i);return m&&l.includes(m.name)})&&(!when||(when>=addD(r.d,-2)&&when<=addD(r.d,3))));
    hit.sort((a,b)=>Math.abs(pd(a.d)-pd(when))-Math.abs(pd(b.d)-pd(when)));if(hit[0]){cl.done[hit[0].d]=true;n++}});
   if(!n)return toast('맞는 청소 인증을 찾지 못했어요.');put('config','clean',cl);toast(`${n}건 완료 체크했어요.`)});
-A.showAdd=()=>form('공연 추가',[{k:'show',l:'공연 이름 (예: 제80회 정기공연)'},{k:'date',l:'공연 날짜',t:'date',v:today()},{k:'list',l:'셋리스트 (한 줄에 한 곡, "1. 곡명" 형식 가능)',t:'textarea'}],async o=>{if(!o.show)return;const ls=o.list.split('\n').map(l=>l.replace(/^\s*\d+\s*[.)]\s*/,'').trim()).filter(Boolean);for(let i=0;i<ls.length;i++)await put('videos',uid(),{show:o.show,date:o.date,order:i+1,song:ls[i],recv:false,cafe:false,insta:false});toast(`${ls.length}곡 추가했어요.`)});
+A.showAdd=()=>form('공연 추가',[{k:'show',l:'공연 이름 (예: 제80회 정기공연)'},{k:'date',l:'공연 날짜',t:'date',v:today()},{k:'list',l:'셋리스트 (한 줄에 한 곡. "1. 곡명 - 가수" 처럼 쓰면 가수명도 들어가요)',t:'textarea',ph:'1. 곡명 - 가수\n2. 곡명 - 가수'}],async o=>{if(!o.show)return;const ls=o.list.split('\n').map(l=>l.replace(/^\s*\d+\s*[.)]\s*/,'').trim()).filter(Boolean);for(let i=0;i<ls.length;i++){const [song,...ar]=ls[i].split(/\s+[-–]\s+/);await put('videos',uid(),{show:o.show,date:o.date,order:i+1,song:song.trim(),artist:ar.join(' - ').trim(),recv:false,cafe:false,insta:false})}toast(`${ls.length}곡 추가했어요.`)});
 A.vidAdd=()=>vidForm();A.vidEdit=d=>vidForm(get('videos',d.id));
-function vidForm(v={}){form(v.id?'영상 수정':'영상 추가',[{k:'show',l:'공연',v:v.show},{k:'date',l:'공연 날짜',t:'date',v:v.date||today()},{k:'order',l:'순서',t:'number',v:v.order||''},{k:'song',l:'곡',v:v.song},{k:'team',l:'팀·보컬',v:v.team},{k:'url',l:'카페 글 주소 (https://…)',v:v.url}],o=>put('videos',v.id||uid(),{recv:false,cafe:false,insta:false,...v,...o}),v.id?{del:()=>del('videos',v.id)}:{})}
-A.cafeText=d=>{const v=get('videos',d.id);notice('카페 게시글',`제목: [${v.show}] ${v.order?pad(v.order)+'. ':''}${v.song}\n\n🎸 ${ST().club} ${v.show}\n📅 ${md(v.date)}\n🎵 ${v.order?v.order+'. ':''}${v.song}${v.team?`\n👥 ${v.team}`:''}\n\n${ST().club} 공연 영상입니다! 많이 봐주세요 💙`)};
+function vidForm(v={}){form(v.id?'영상 수정':'영상 추가',[{k:'show',l:'공연',v:v.show},{k:'date',l:'공연 날짜',t:'date',v:v.date||today()},{k:'order',l:'순서',t:'number',v:v.order||''},{k:'song',l:'곡',v:v.song},{k:'artist',l:'가수명 (원곡 가수)',v:v.artist},{k:'team',l:'팀 이름 (있으면)',v:v.team},{k:'session',l:'세션 (한 줄에 하나: 파트 이름)',t:'textarea',ph:'보컬 홍길동\n기타 김철수\n베이스 이영희\n드럼 박민수\n키보드 최지우',v:v.session},{k:'url',l:'카페 글 주소 (https://…)',v:v.url}],o=>put('videos',v.id||uid(),{recv:false,cafe:false,insta:false,...v,...o}),v.id?{del:()=>del('videos',v.id)}:{})}
+function cafePost(v){const c=ST().club,no=v.order?pad(v.order)+'. ':'';
+  const title=`[${v.show}] ${no}${v.artist?v.artist+' - ':''}${v.song}`;
+  const ses=String(v.session||'').split('\n').map(l=>l.trim()).filter(Boolean);
+  const body=[`🎸 ${c} ${v.show}`,`📅 ${md(v.date)}`,'',`🎵 곡: ${v.song}`,v.artist?`🎤 가수: ${v.artist}`:'',v.team?`👥 팀: ${v.team}`:'',...(ses.length?['','[세션]',...ses]:[]),'',`${c} 공연 영상입니다! 많이 봐주세요 💙`].filter((l,i,a)=>l!==''||a[i-1]!=='');
+  return {title,body:body.join('\n')}}
+A.cafeText=d=>{const p=cafePost(get('videos',d.id));notice('카페 게시글',`제목: ${p.title}\n\n${p.body}`)};
+A.cafeUp=d=>{const v=get('videos',d.id);if(!v)return;const p=cafePost(v);const board=httpsOnly(ST().cafeBoard)||httpsOnly(ST().cafe);let file=null;
+  const cp=t=>navigator.clipboard?.writeText(t).then(()=>true,()=>false)??Promise.resolve(false);
+  dlg.innerHTML=`<div class="in cafeup"><h3>카페에 올리기 · ${esc(v.song)}</h3>
+  ${v.session?'':'<p class="copied bad">세션이 비어 있어요. 아래 본문 [세션] 자리에 직접 쓰거나, 닫고 "수정"에서 넣어 주세요.</p>'}
+  <ol class="steps"><li><b>영상 고르기</b><label class="btn filepick"><input type="file" id="cuF" accept="video/*" hidden><span id="cuFn">폰에서 영상 선택</span></label></li>
+  <li><b>제목·본문 확인 <span class="mute" style="font-weight:400">(고쳐도 돼요)</span></b><label class="f"><span>제목</span><input id="cuT" value="${esc(p.title)}"></label><label class="f"><span>본문</span><textarea id="cuB" style="min-height:220px">${esc(p.body)}</textarea></label></li>
+  <li><b>카페 앱으로 보내기</b><p class="mute">본문이 복사되고 공유창이 떠요. <b>네이버 카페</b>를 고르고 게시판을 공연 영상으로 바꾼 뒤, 본문 칸을 길게 눌러 붙여넣고 제목은 "제목 복사"로 넣어요.</p>
+   <div class="row"><button class="pri" id="cuSend">카페 앱으로 보내기</button><button class="ghost" id="cuCT">제목 복사</button><button class="ghost" id="cuCB">본문 복사</button>${board?`<a class="btn ghost" style="text-decoration:none" href="${esc(board)}" target="_blank" rel="noopener">카페 게시판 열기</a>`:''}</div></li>
+  <li><b>다 올렸으면</b><label class="f"><span>카페 글 주소 (선택, 공유 &gt; 링크 복사)</span><input id="cuU" value="${esc(v.url||'')}" placeholder="https://cafe.naver.com/..."></label></li></ol>
+  <div class="row end" style="margin-top:10px"><button class="ghost" data-close>닫기</button><button class="pri" id="cuDone">올렸어요 ✓</button></div></div>`;dlg.showModal();
+  $('#cuF').onchange=e=>{file=e.target.files?.[0]||null;$('#cuFn').textContent=file?`🎬 ${file.name} (${Math.round(file.size/1048576)}MB)`:'폰에서 영상 선택'};
+  $('#cuCT').onclick=()=>cp($('#cuT').value).then(ok=>toast(ok?'제목을 복사했어요.':'복사가 막혀 있어요. 길게 눌러 복사해 주세요.'));
+  $('#cuCB').onclick=()=>cp($('#cuB').value).then(ok=>toast(ok?'본문을 복사했어요.':'복사가 막혀 있어요. 길게 눌러 복사해 주세요.'));
+  $('#cuSend').onclick=async()=>{const t=$('#cuT').value,b=$('#cuB').value;const copied=cp(b);
+    if(file&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:t,text:b})}catch(e){if(e?.name!=='AbortError')toast('공유창을 못 열었어요. 카페 앱에서 직접 영상을 첨부해 주세요.')}return}
+    await copied;if(!file)toast('본문을 복사했어요. 영상은 카페 글쓰기에서 첨부해 주세요.');else toast('이 기기는 영상 바로 보내기가 안 돼요. 본문을 복사했으니 카페에서 영상을 첨부해 주세요.');
+    if(board)window.open(board,'_blank','noopener')};
+  $('#cuDone').onclick=()=>{const u=$('#cuU').value.trim();if(u&&!httpsOnly(u))return toast('글 주소는 https:// 로 시작해야 해요.');dlg.close();patch('videos',v.id,{cafe:true,recv:true,...(u?{url:u}:{})}).then(()=>toast('카페 업로드 완료로 체크했어요.'))}};
 A.nVidReq=d=>{const vs=S.videos.filter(v=>v.show===d.show&&!v.recv).sort((a,b)=>(+a.order||0)-(+b.order||0));if(!vs.length)return toast('모든 곡 영상을 받았어요!');notice('영상 요청 공지',`🎥 편집부에서 알립니다 🎥\n\n${d.show} 영상 중 아직 못 받은 곡이에요!\n${vs.map(v=>`- ${v.order?v.order+'. ':''}${v.song}`).join('\n')}\n\n촬영하신 분은 공연 카톡방에 영상 올려주시면 네이버 카페에 업로드하겠습니다🙏`)};
-A.setSave=()=>{const o={};['club','meetTime','meetPlace','account','cafe','depts','checkUrl'].forEach(k=>o[k]=$('#st_'+k).value.trim());['meetDay','fineX','fineL','dues'].forEach(k=>o[k]=Number($('#st_'+k).value)||0);
-  if(o.cafe&&!httpsOnly(o.cafe))return toast('카페 주소는 https:// 로 시작해야 해요.');if(o.checkUrl&&!httpsOnly(o.checkUrl))return toast('링크는 https:// 로 시작해야 해요.');put('config','main',{...(get('config','main')||{}),...o}).then(()=>{toast('저장했어요.');syncPub()})};
+A.setSave=()=>{const o={};['club','meetTime','meetPlace','account','cafe','cafeBoard','depts','checkUrl'].forEach(k=>o[k]=$('#st_'+k).value.trim());['meetDay','fineX','fineL','dues'].forEach(k=>o[k]=Number($('#st_'+k).value)||0);
+  if((o.cafe&&!httpsOnly(o.cafe))||(o.cafeBoard&&!httpsOnly(o.cafeBoard)))return toast('카페 주소는 https:// 로 시작해야 해요.');if(o.checkUrl&&!httpsOnly(o.checkUrl))return toast('링크는 https:// 로 시작해야 해요.');put('config','main',{...(get('config','main')||{}),...o}).then(()=>{toast('저장했어요.');syncPub()})};
 A.backup=()=>notice('백업 (JSON)',JSON.stringify(S),'이 글을 메모장 등에 붙여 보관하세요.');
 
 /* 변경 이벤트 */
