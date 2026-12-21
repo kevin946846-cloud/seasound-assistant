@@ -63,7 +63,7 @@ async function patch(c,id,p){if(!ready(c))return;const cur=get(c,id);
 async function del(c,id){if(!ready(c))return;if(c==='members'||c==='meetings')syncPub();if(db){try{await db.collection(c).doc(id).delete()}catch(e){fail(e)}}else{S[c]=S[c].filter(x=>x.id!==id);saveLocal();render()}}
 
 /* ---------- 설정 ---------- */
-const DEF={club:'씨사운드',meetDay:4,meetTime:'18:30',meetPlace:'동방',fineX:5000,fineL:3000,dues:30000,account:'',treasurer:'',cafe:'',duesRest:false,depts:'회장단,총무부,기술부,기획부,편집부,홍보부'};
+const DEF={club:'씨사운드',meetDay:4,meetTime:'18:30',meetPlace:'동방',fineX:5000,fineL:3000,dues:30000,account:'',treasurer:'',cafe:'',depts:'회장단,총무부,기술부,기획부,편집부,홍보부'};
 const CHECK_URL=window.claude?.hosted?location.origin+'/check':'';
 const ST=()=>{const o={...DEF,...(get('config','main')||{})};if(!httpsOnly(o.checkUrl)&&CHECK_URL)o.checkUrl=CHECK_URL;return o};
 const DEPTS=()=>ST().depts.split(',').map(s=>s.trim()).filter(Boolean);
@@ -121,7 +121,7 @@ async function aiJson(prompt,opt={}){const s=await ai();if(!s){toast('이 화면
 function nextMeetDate(){const s=ST();const d=new Date();for(let i=0;i<8;i++){if(d.getDay()===+s.meetDay&&(i>0||new Date().getHours()<21))return ymd(d);d.setDate(d.getDate()+1)}return today()}
 const meetsSorted=()=>[...S.meetings].sort((a,b)=>b.date.localeCompare(a.date));
 const semsSorted=()=>[...S.dues].sort((a,b)=>b.id.localeCompare(a.id));
-function duesTargets(sem){const s=ST();return mem().filter(m=>m.status!=='휴학'&&(m.status!=='휴동'||s.duesRest||m.room))}
+function duesTargets(sem){return mem().filter(m=>m.status!=='휴학')}
 function balance(){return S.ledger.reduce((t,e)=>t+(e.type==='수입'?1:-1)*(+e.amount||0),0)}
 function ledgerSorted(){return [...S.ledger].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.t||0)-(b.t||0))}
 const cleanCfg=()=>get('config','clean')||{rows:[],done:{}};
@@ -206,7 +206,7 @@ V.pres=()=>{
    <div class="card"><h3>지원금</h3><ul class="steps"><li>포스터가 있는 공연: 결과보고서 제출 시 20만원 지원</li><li>포스터 없는 소발표회: 계획서 + 결과보고서 제출 시 10만원 (26년 2월 확인)</li><li>동아리 경비 지원사업은 3월 중순부터 시작해서, 그 전 공연은 지원이 어려웠어요 (26년 신소)</li><li>버스킹: 약 10일 전 계획서 총동연 도장 → 바로 복지과 제출</li></ul></div>
    <div class="card"><h3>공연 진행 시</h3><ul class="steps"><li>신소·버스킹(광장): 광장 영역과 위치 확인 → 복지과 연락 → 시설팀에 전기 사용 연락 (보통 쪽문 쪽)</li><li>광장 대여 시간에는 장비 설치 시간도 포함돼요. 전기 문제로 공연이 늦어질 수 있어 넉넉히 잡기</li><li>총대: 정기공연은 대학극장, 외부공연은 공연장 대여. 최소 한 달 전부터</li><li>리허설: 소극장은 허가원 결재로 한 달 전에 (보통 3번), 2·3층 전시실도 가능</li><li>소극장 대여 현황: <a href="https://timetr.ee/p/17th_wesh">타임트리 보기</a></li><li>학교 행사: 공연 순서, 오퍼레이팅시트, 리허설·공연 시간 시트 제출</li></ul></div>
    <div class="card"><h3>그 밖의 역할</h3><ul class="steps"><li>신입생 케어, 신입 모집 일정·파트·기준 결정</li><li>각종 문제·이슈의 대표 결정자</li><li>OB, 코칭쌤, 2분과 대표 연락</li><li>공연 진행 서포트 (기술부, 총대)</li><li>각종 투표 진행, 공지</li><li>임원단 업무 관리와 서포트</li><li>학기말 활동보고서(서면), 활동명단 제출</li></ul></div>
-   <div class="card"><h3>회비 기준 (26년 4월 정리)</h3><p>휴동은 학기 중 공연·주회·총회 참여 권리를 포기한 인원이에요. 휴동 인원에게는 회비를 걷지 않고, 동방 사용을 원하면 걷어요. 휴학생은 걷지 않아요.</p><p class="mute">설정에서 "휴동도 회비 걷기"를 켜면 휴동 전원이 대상이 돼요.</p></div>
+   <div class="card"><h3>회비 기준 (26년 4월 정리)</h3><p>휴동은 학기 중 공연·주회·총회 참여 권리를 포기한 인원이에요. 휴동 인원도 회비를 걷어요. 휴학생은 걷지 않아요.</p></div>
    <div class="card"><h3>1월 일정 예시 (신입생 모집 시즌)</h3><ul class="steps"><li>활동 인원 조사 (1/5~1/9)</li><li>신입생 소발표회 인원 모집·확정 (1/10~1/18)</li><li>신소 팀 구성·셋리스트 확정 (1/19~1/25)</li><li>신소 연습 시작 (1/25~)</li><li>2월: 총동연 행사계획서 → 복지과, 소극장 허가원 결재</li></ul></div>
    </div>`;
   const evs=[...S.events].sort((a,b)=>a.date.localeCompare(b.date));const fut=evs.filter(e=>e.date>=addD(today(),-14)),past=evs.filter(e=>e.date<addD(today(),-14));
@@ -222,10 +222,10 @@ V.members=()=>{
   return `<h1>부원 명단</h1><p class="mute">총 ${ms.length}명 · 활동 ${c('활동')} · 휴동 ${c('휴동')} · 휴학 ${c('휴학')} · 4학년 ${ms.filter(m=>m.senior).length}. 회비, 출석부, 청소 명단이 모두 이 명단을 써요.</p>
   <div class="row" style="margin:10px 0"><button class="pri" data-a="memAdd">부원 추가</button><button class="ghost" data-a="memBulk">여러 명 한 번에 추가</button><button class="ghost" data-a="sidBulk">학번 한 번에 넣기</button></div>
   <div class="card"><table class="stack"><thead><tr><th>이름</th><th>기수</th><th>부서·직책</th><th>상태</th><th>4학년</th><th>세션</th><th>학번</th><th></th></tr></thead><tbody>
-  ${ms.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.gen?m.gen+'기':'')}</td><td>${esc([m.dept,m.role].filter(Boolean).join(' · '))}</td><td><span class="chip ${m.status==='휴학'?'bad':m.status==='휴동'?'acc':'ok'}">${esc(m.status||'활동')}</span>${m.room?' <span class="chip">동방 사용</span>':''}</td><td>${m.senior?'4학년':''}</td><td>${esc(m.session||'')}</td><td>${m.sid?esc(m.sid):'<span class="mute">미등록</span>'}</td><td><button class="x" data-a="memEdit" data-id="${esc(m.id)}">수정</button></td></tr>`).join('')}
+  ${ms.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.gen?m.gen+'기':'')}</td><td>${esc([m.dept,m.role].filter(Boolean).join(' · '))}</td><td><span class="chip ${m.status==='휴학'?'bad':m.status==='휴동'?'acc':'ok'}">${esc(m.status||'활동')}</span></td><td>${m.senior?'4학년':''}</td><td>${esc(m.session||'')}</td><td>${m.sid?esc(m.sid):'<span class="mute">미등록</span>'}</td><td><button class="x" data-a="memEdit" data-id="${esc(m.id)}">수정</button></td></tr>`).join('')}
   </tbody></table>${ms.length?'':'<p class="mute">아직 부원이 없어요.</p>'}</div>`;
 };
-function memForm(m={}){form(m.id?'부원 수정':'부원 추가',[{k:'name',l:'이름',v:m.name},{k:'gen',l:'기수 (숫자)',t:'number',v:m.gen||''},{k:'dept',l:'부서',t:'select',o:['',...DEPTS()],v:m.dept||''},{k:'role',l:'직책 (예: 회장, 총무부장)',v:m.role},{k:'status',l:'상태',t:'select',o:['활동','휴동','휴학'],v:m.status||'활동'},{k:'senior',l:'4학년 (청소 명단 제외)',t:'check',v:m.senior},{k:'room',l:'휴동이지만 동방 사용 (회비 대상)',t:'check',v:m.room},{k:'session',l:'세션 (보컬, 기타, 베이스, 드럼, 피아노…)',v:m.session},{k:'sid',l:'학번 (출석 체크 본인 확인용, 임원만 봐요)',v:m.sid}],
+function memForm(m={}){form(m.id?'부원 수정':'부원 추가',[{k:'name',l:'이름',v:m.name},{k:'gen',l:'기수 (숫자)',t:'number',v:m.gen||''},{k:'dept',l:'부서',t:'select',o:['',...DEPTS()],v:m.dept||''},{k:'role',l:'직책 (예: 회장, 총무부장)',v:m.role},{k:'status',l:'상태',t:'select',o:['활동','휴동','휴학'],v:m.status||'활동'},{k:'senior',l:'4학년 (청소 명단 제외)',t:'check',v:m.senior},{k:'session',l:'세션 (보컬, 기타, 베이스, 드럼, 피아노…)',v:m.session},{k:'sid',l:'학번 (출석 체크 본인 확인용, 임원만 봐요)',v:m.sid}],
   o=>{if(!o.name)return toast('이름을 적어주세요.');if(!o.gen)o.gen='';put('members',m.id||uid(),{...m,...o})},m.id?{del:()=>del('members',m.id),delMsg:`${m.name} 님을 명단에서 지울까요?`}:{})}
 
 /* ---------- 총무부 ---------- */
@@ -237,7 +237,7 @@ const FIN={};
 FIN.dues=()=>{
   const sems=semsSorted();if(!sel.sem||!get('dues',sel.sem))sel.sem=sems[0]?.id||'';const sem=get('dues',sel.sem);
   const head=`<h1>학기 회비</h1><div class="row" style="margin:8px 0 14px">${sems.length?`<select data-c="semSel" style="width:auto">${sems.map(x=>`<option ${x.id===sel.sem?'selected':''} value="${esc(x.id)}">${esc(x.id)}</option>`).join('')}</select>`:''}<button class="pri" data-a="semAdd">새 학기 회비 만들기</button>${sem?'<button class="ghost" data-a="semEdit">금액·기한 수정</button>':''}</div>`;
-  if(!sem)return head+'<p class="mute">학기를 만들면 부원 명단에서 대상자가 자동으로 잡혀요. 휴학생은 빠지고, 휴동은 동방 사용자만 들어가요 (설정에서 바꿀 수 있어요).</p>';
+  if(!sem)return head+'<p class="mute">학기를 만들면 부원 명단에서 대상자가 자동으로 잡혀요. 휴학생은 빠지고, 활동·휴동 인원은 모두 들어가요.</p>';
   const t=duesTargets(sem),pay=t.filter(m=>!sem.exempt?.[m.id]);const paid=pay.filter(m=>sem.paid?.[m.id]);
   return head+`<div class="grid"><div class="card hot"><div class="k">납부</div><div class="big">${paid.length}/${pay.length}명</div><div class="bar" style="margin:6px 0"><i style="width:${pay.length?paid.length/pay.length*100:0}%"></i></div><p class="mute">${won(paid.length*(+sem.amount||0))} 걷힘 · 남은 ${won((pay.length-paid.length)*(+sem.amount||0))}</p></div>
    <div class="card"><div class="k">마감</div><div class="big">${sem.due?dday(sem.due):'미정'}</div><p>${md(sem.due)} · 1인 ${won(sem.amount)}</p></div>
@@ -381,7 +381,7 @@ V.set=()=>{const s=ST();return `<h1>설정</h1><div class="card"><div class="g2"
  <label class="f"><span>네이버 카페 주소</span><input id="st_cafe" value="${esc(s.cafe)}" placeholder="https://cafe.naver.com/..."></label>
  <label class="f"><span>부원 출석 체크 링크 (비우면 이 사이트의 /check)</span><input id="st_checkUrl" value="${esc(s.checkUrl===CHECK_URL?'':s.checkUrl||'')}" placeholder="${esc(CHECK_URL||'https://...')}"></label>
  <label class="f"><span>부서 목록 (쉼표로 구분)</span><input id="st_depts" value="${esc(s.depts)}"></label>
- </div><label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="st_duesRest" ${s.duesRest?'checked':''}> 휴동 인원도 모두 회비 걷기</label><div class="row end"><button class="pri" data-a="setSave">저장</button></div></div>
+ </div><div class="row end"><button class="pri" data-a="setSave">저장</button></div></div>
  ${window.claude?.officers?`<h2>임원 계정</h2><div class="card"><p class="mute">여기 있는 이메일만 임원 화면에 로그인할 수 있어요. 새 임원이 오면 이메일을 넣고, 임기가 끝나면 지워주세요.</p><div id="offl" class="mute">불러오는 중…</div><div class="row" style="margin-top:8px"><button class="sm pri" data-a="offAdd">임원 이메일 추가</button></div></div>`:''}
  <h2>데이터</h2><div class="card"><p>${mode==='db'?(window.claude?.hosted?'Supabase 에 실시간으로 저장되고 있어요. 임원 계정에 등록된 사람만 볼 수 있어요.':'공유 저장소에 저장되고 있어요. 이 페이지를 공유받은 임원 중 편집 권한(기여자 이상)이 있는 사람은 함께 고칠 수 있어요.'):'지금은 이 기기에만 저장되고 있어요.'}</p><p class="mute">부원 ${S.members.length} · 장부 ${S.ledger.length} · 장비 ${S.gear.length} · 영상 ${S.videos.length} · 할 일 ${S.tasks.length}</p><button class="ghost" data-a="backup">전체 데이터 백업 복사 (JSON)</button></div>`};
 
@@ -713,7 +713,7 @@ A.nRemind=d=>{const sem=get('dues',d.id);if(!sem)return;const un=duesTargets(sem
   const n=sem.due?diff(sem.due):null;const when=n===null?'':n===0?'오늘까지 ':n===1?'내일까지 ':n>1?`${md(sem.due)}까지 `:'';
   notice('미납자 독촉',`${when}모임통장으로 학회비 ${(+sem.amount/10000)%1?won(sem.amount):(+sem.amount/10000)+'만원'} 입금 해주세용!\n${un.map(m=>'@'+(m.gen?m.gen+'기 ':'')+m.name).join(' ')}`,'카톡 멘션 이름은 카톡방 표시 이름과 같아야 걸려요. 다르면 여기서 고쳐주세요.')};
 A.nDues=()=>{const sem=get('dues',sel.sem),s=ST();const pre=duesTargets(sem).filter(m=>sem.exempt?.[m.id]||sem.paid?.[m.id]);
-  notice('회비 공지',`💵 학회비 납부 공지입니다 📣\n\n${s.duesRest?'활동 인원과 휴동 인원 모두':'활동 인원은'} ${md(sem.due)}까지 학회비 입금을 완료해 주세요.${pre.length?` ${pre.map(m=>m.name).join(', ')}님은 미리 납부해주셔서 추가로 입금하지 않으셔도 됩니다.`:''}${s.duesRest?'':' 휴동 인원 중 동방 사용을 원하시는 분도 납부 부탁드립니다.'}\n\n💰 학회비: ${won(sem.amount)}\n📌 ${s.account||'(계좌 — 설정에서 입력)'}\n\n입금 완료하시고 이 메세지에 체크✅표시 해주세요. 기간 내에 입금 완료바랍니다!`)};
+  notice('회비 공지',`💵 학회비 납부 공지입니다 📣\n\n활동 인원과 휴동 인원 모두 ${md(sem.due)}까지 학회비 입금을 완료해 주세요.${pre.length?` ${pre.map(m=>m.name).join(', ')}님은 미리 납부해주셔서 추가로 입금하지 않으셔도 됩니다.`:''}\n\n💰 학회비: ${won(sem.amount)}\n📌 ${s.account||'(계좌 — 설정에서 입력)'}\n\n입금 완료하시고 이 메세지에 체크✅표시 해주세요. 기간 내에 입금 완료바랍니다!`)};
 A.semAdd=()=>{const y=new Date().getFullYear(),mo=new Date().getMonth()+1;const def=mo>=7?`${y}-2`:`${y}-1`;const s=ST();
   form('새 학기 회비',[{k:'id',l:'학기 (예: 2027-1)',v:mo>=11?`${y+1}-1`:def},{k:'amount',l:'금액',t:'number',v:s.dues},{k:'due',l:'납부 기한',t:'date',v:addD(today(),14)}],o=>{if(!/^[\w.-]+$/.test(o.id))return toast('학기는 2027-1처럼 적어주세요.');if(get('dues',o.id))return toast('이미 있는 학기예요.');sel.sem=o.id;put('dues',o.id,{amount:o.amount,due:o.due,paid:{},exempt:{}})})};
 A.semEdit=()=>{const sem=get('dues',sel.sem);form('회비 수정',[{k:'amount',l:'금액',t:'number',v:sem.amount},{k:'due',l:'납부 기한',t:'date',v:sem.due}],o=>patch('dues',sem.id,o),{del:()=>del('dues',sem.id),delMsg:`${sem.id} 회비 기록을 지울까요?`})};
@@ -826,7 +826,7 @@ A.vidAdd=()=>vidForm();A.vidEdit=d=>vidForm(get('videos',d.id));
 function vidForm(v={}){form(v.id?'영상 수정':'영상 추가',[{k:'show',l:'공연',v:v.show},{k:'date',l:'공연 날짜',t:'date',v:v.date||today()},{k:'order',l:'순서',t:'number',v:v.order||''},{k:'song',l:'곡',v:v.song},{k:'team',l:'팀·보컬',v:v.team},{k:'url',l:'카페 글 주소 (https://…)',v:v.url}],o=>put('videos',v.id||uid(),{recv:false,cafe:false,insta:false,...v,...o}),v.id?{del:()=>del('videos',v.id)}:{})}
 A.cafeText=d=>{const v=get('videos',d.id);notice('카페 게시글',`제목: [${v.show}] ${v.order?pad(v.order)+'. ':''}${v.song}\n\n🎸 ${ST().club} ${v.show}\n📅 ${md(v.date)}\n🎵 ${v.order?v.order+'. ':''}${v.song}${v.team?`\n👥 ${v.team}`:''}\n\n${ST().club} 공연 영상입니다! 많이 봐주세요 💙`)};
 A.nVidReq=d=>{const vs=S.videos.filter(v=>v.show===d.show&&!v.recv).sort((a,b)=>(+a.order||0)-(+b.order||0));if(!vs.length)return toast('모든 곡 영상을 받았어요!');notice('영상 요청 공지',`🎥 편집부에서 알립니다 🎥\n\n${d.show} 영상 중 아직 못 받은 곡이에요!\n${vs.map(v=>`- ${v.order?v.order+'. ':''}${v.song}`).join('\n')}\n\n촬영하신 분은 공연 카톡방에 영상 올려주시면 네이버 카페에 업로드하겠습니다🙏`)};
-A.setSave=()=>{const o={};['club','meetTime','meetPlace','account','cafe','depts','checkUrl'].forEach(k=>o[k]=$('#st_'+k).value.trim());['meetDay','fineX','fineL','dues'].forEach(k=>o[k]=Number($('#st_'+k).value)||0);o.duesRest=$('#st_duesRest').checked;
+A.setSave=()=>{const o={};['club','meetTime','meetPlace','account','cafe','depts','checkUrl'].forEach(k=>o[k]=$('#st_'+k).value.trim());['meetDay','fineX','fineL','dues'].forEach(k=>o[k]=Number($('#st_'+k).value)||0);
   if(o.cafe&&!httpsOnly(o.cafe))return toast('카페 주소는 https:// 로 시작해야 해요.');if(o.checkUrl&&!httpsOnly(o.checkUrl))return toast('링크는 https:// 로 시작해야 해요.');put('config','main',{...(get('config','main')||{}),...o}).then(()=>{toast('저장했어요.');syncPub()})};
 A.backup=()=>notice('백업 (JSON)',JSON.stringify(S),'이 글을 메모장 등에 붙여 보관하세요.');
 
