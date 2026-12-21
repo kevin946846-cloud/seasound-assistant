@@ -125,6 +125,20 @@ function duesTargets(sem){const s=ST();return mem().filter(m=>m.status!=='휴학
 function balance(){return S.ledger.reduce((t,e)=>t+(e.type==='수입'?1:-1)*(+e.amount||0),0)}
 function ledgerSorted(){return [...S.ledger].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.t||0)-(b.t||0))}
 const cleanCfg=()=>get('config','clean')||{rows:[],done:{}};
+/* 청소 명단: 기획부 엑셀(2025-2학기) 규칙. 화·목, 10회차, 공휴일이면 다음 날, 이번 학기에 덜 한 사람부터 */
+const HOL_KR=['2026-03-01','2026-03-02','2026-05-01','2026-05-05','2026-05-24','2026-05-25','2026-06-03','2026-06-06','2026-07-17','2026-08-15','2026-08-17','2026-09-24','2026-09-25','2026-09-26','2026-10-03','2026-10-05','2026-10-09','2026-12-25',
+ '2027-01-01','2027-02-06','2027-02-07','2027-02-08','2027-02-09','2027-03-01','2027-05-01','2027-05-03','2027-05-05','2027-05-13','2027-06-06','2027-07-17','2027-08-15','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-03','2027-10-04','2027-10-09','2027-10-11','2027-12-25','2027-12-27'];
+const holSet=cl=>new Set([...HOL_KR,...(cl.hol||[])]);
+const semOf=d=>{const x=pd(d),y=x.getFullYear(),m=x.getMonth()+1;return m>=3&&m<=8?`${y}-1`:m>=9?`${y}-2`:`${y-1}-2`};
+const semName=k=>{const [y,n]=k.split('-');return `${y}년 ${n}학기`};
+const wkOfMonth=d=>{const x=pd(d);return Math.floor((x.getDate()+new Date(x.getFullYear(),x.getMonth(),1).getDay())/7)+1};
+const cleanTitle=rows=>rows.length?`${ST().club||'씨사운드'} ${pd(rows[0].d).getMonth()+1}월 ${wkOfMonth(rows[0].d)}주차 ~ ${pd(rows[rows.length-1].d).getMonth()+1}월 ${wkOfMonth(rows[rows.length-1].d)}주차 청소명단`:'';
+const cleanContact=cl=>{if(cl.contact)return cl.contact;const f=mem().find(m=>/총무부장/.test(m.role||''))||mem().find(m=>/총무/.test(m.role||''));return f?nm(f):(ST().treasurer||'')};
+const CLEAN_LIST=['바닥쓸기','창틀닦기','책상 닦기','기타 닦기','신디 닦기','쓰레기통 비우기'];
+const cleanRules=cl=>['기타 및 신디 닦는 전용 천은 서랍의 \'기타 용품\' 칸에 있습니다.','책상은 물티슈나 물을 묻힌 휴지로 닦아주세요.',`쓰레기 봉투, 천, 물티슈 등이 없을 땐 총무부${cleanContact(cl)?`(${cleanContact(cl)})`:''}에게 연락주세요.`,'청소 후 청소 용품 및 물건들을 정위치에 놓아주세요.','청소 후 아래 양식에 맞추어 작성 후 동방 사진과 함께 공지방에 인증해주세요.\n"00기 000, 00기 000 바닥 및 창틀 청소, 기타 및 신디 닦기 완료했습니다. 쓰레기통도 비웠습니다/쓰레기통은 덜차서 비우지 않았습니다"','정해진 날에 청소를 못할 경우 다른 당번과 날짜 변경 가능합니다.'];
+function cleanDates(start,days,count,hol){const out=[];let d=start,g=0;while(out.length<count&&g++<500){const w=pd(d).getDay();if(days.includes(w)){const bad=x=>hol.has(x)||out.includes(x);let x=d;if(bad(x)){x=addD(d,1);const w2=pd(x).getDay();if(bad(x)||((w2===0||w2===6)&&!(w===0||w===6)))x=null}if(x)out.push(x)}d=addD(d,1)}return out.sort()}
+const cleanPast=(cl,before)=>{const seen=new Set(),out=[];[...(cl.hist||[]),...(cl.rows||[]).filter(r=>!before||r.d<before).map(r=>({d:r.d,ids:r.ids,done:!!cl.done?.[r.d]}))].forEach(r=>{const k=r.d+'|'+r.ids.join(',');if(!seen.has(k)){seen.add(k);out.push(r)}});return out};
+const cleanCount=(rows,sem)=>{const c={},last={};rows.forEach(r=>r.ids.forEach(i=>{if(semOf(r.d)===sem)c[i]=(c[i]||0)+1;if(!last[i]||r.d>last[i])last[i]=r.d}));return {c,last}};
 function meetRoster(){return mem().filter(m=>m.status==='활동'||!m.status)}
 const ATT={o:'출석',l:'지각',e:'사유불참',x:'무단불참'};
 const CATS=['수업','알바','가족일정','병원','기타'];
@@ -331,15 +345,18 @@ TECH.old=()=>`<h1>구 믹서 사용법 (2024 문서)</h1><p class="mute">예전 
  <div class="card"><h3>전체 크기 조절</h3><ul class="steps"><li><b>MON</b>: 모니터 전체 크기. MON OUT에 모니터 선을 연결해요.</li><li><b>VOL</b>: 스피커 전체 크기. L·R을 같이 돌려요.</li><li>나머지는 고정.</li></ul><p class="mute">2025 버스킹 시트 메모: 기본값은 보통 12시로 시작하고, 진행하면서 보컬 기본값을 바꿔요. 자주 오는 기타의 기본값은 기억해두면 좋아요.</p></div></div>`;
 
 /* ---------- 기획부 ---------- */
-V.plan=()=>{const s=ST(),cl=cleanCfg();const ms=mem();const ex=ms.filter(m=>m.status==='휴학'||m.senior),el=ms.filter(m=>!(m.status==='휴학'||m.senior));
-  const st=cl.start||today(),en=cl.end||addD(today(),27),days=cl.days||[1,2,3,4,5];
+V.plan=()=>{const cl=cleanCfg();const ms=mem();const rest=!!cl.rest;const out=m=>m.status==='휴학'||m.senior||(rest&&m.status==='휴동');const ex=ms.filter(out),el=ms.filter(m=>!out(m));
   const rows=[...(cl.rows||[])].sort((a,b)=>a.d.localeCompare(b.d));const dn=rows.filter(r=>cl.done?.[r.d]).length;
+  const st=rows.length&&rows[rows.length-1].d>=today()?addD(rows[rows.length-1].d,1):today(),days=cl.days||[2,4],cnt=cl.count||10;
+  const sem=semOf(rows[0]?.d||st);const {c}=cleanCount(cleanPast(cl),sem);const notYet=el.filter(m=>!c[m.id]);
   return `<h1>동방 청소 명단</h1><p class="mute">4학년과 휴학생은 자동으로 빠져요. 대상 ${el.length}명 · 제외 ${ex.length}명${ex.length?` (${esc(ex.map(m=>m.name).join(', '))})`:''}</p>
-  <div class="card" style="margin:12px 0"><h3>명단 만들기</h3><div class="g2" style="gap:8px"><label class="f"><span>시작일</span><input type="date" id="cl_s" value="${esc(st)}"></label><label class="f"><span>종료일</span><input type="date" id="cl_e" value="${esc(en)}"></label></div>
+  <p class="mute">${esc(semName(sem))}에 아직 청소 안 한 사람 ${notYet.length}명${notYet.length&&notYet.length<=25?`: ${esc(notYet.map(nm).join(', '))}`:''}. 새 명단은 이 사람들부터 넣어요.</p>
+  <div class="card" style="margin:12px 0"><h3>명단 만들기</h3><div class="g2" style="gap:8px"><label class="f"><span>시작일</span><input type="date" id="cl_s" value="${esc(st)}"></label><label class="f"><span>회차 수 (기존 엑셀은 10회차)</span><input type="number" id="cl_c" inputmode="numeric" min="1" max="40" value="${cnt}"></label></div>
    <div class="row" style="margin-bottom:10px"><span class="k">청소 요일</span>${[1,2,3,4,5,6,0].map(d=>`<label class="row" style="gap:4px"><input type="checkbox" class="cl_d" value="${d}" ${days.includes(d)?'checked':''}>${DOW[d]}</label>`).join('')}</div>
-   <div class="row"><label class="f" style="width:140px"><span>한 팀 인원</span><select id="cl_n">${[1,2,3].map(n=>`<option ${n===(cl.size||2)?'selected':''}>${n}</option>`).join('')}</select></label><label class="row" style="gap:6px"><input type="checkbox" id="cl_mix" ${cl.mix!==false?'checked':''}> 선후배 섞기</label><label class="row" style="gap:6px"><input type="checkbox" id="cl_rest" ${cl.rest?'checked':''}> 휴동도 제외</label><span class="sp"></span><button class="pri" data-a="cleanGen">${rows.length?'다시 만들기':'만들기'}</button></div></div>
-  ${rows.length?`<div class="row" style="margin-bottom:8px"><b class="sp">${mds(rows[0].d)} ~ ${mds(rows[rows.length-1].d)} · 완료 ${dn}/${rows.length}</b><button data-a="nClean">청소 명단 공지</button><button class="ghost" data-a="nToday">오늘 당번 알림</button><button class="ghost" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button></div>
-  <div class="card"><table class="stack"><thead><tr><th>날짜</th><th>팀</th><th>완료</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${cl.done?.[r.d]?'done':''}"><td>${r.d===today()?'<b>':''}${esc(mds(r.d))}${r.d===today()?' (오늘)</b>':''}</td><td>${esc(r.ids.map(i=>nm(mById(i))).join(', '))}</td><td><input type="checkbox" aria-label="완료" data-c="cleanDone" data-d="${esc(r.d)}" ${cl.done?.[r.d]?'checked':''}></td><td><button class="x" data-a="cleanEdit" data-d="${esc(r.d)}">바꾸기</button></td></tr>`).join('')}</tbody></table></div>`:''}`};
+   <div class="row"><label class="f" style="width:140px"><span>한 팀 인원</span><select id="cl_n">${[1,2,3].map(n=>`<option ${n===(cl.size||2)?'selected':''}>${n}</option>`).join('')}</select></label><label class="row" style="gap:6px"><input type="checkbox" id="cl_mix" ${cl.mix!==false?'checked':''}> 선후배 섞기</label><label class="row" style="gap:6px"><input type="checkbox" id="cl_rest" ${cl.rest?'checked':''}> 휴동도 제외</label><span class="sp"></span><button class="ghost" data-a="cleanSet">공휴일·연락처</button><button class="pri" data-a="cleanGen">${rows.length?'새 명단 만들기':'만들기'}</button></div>
+   <p class="mute" style="margin-top:8px">공휴일과 겹치는 날은 다음 날로 미루고, 다음 날도 쉬는 날이면 그 회차는 건너뛰어요. 이번 학기에 청소를 덜 한 사람부터 뽑고, 지난 명단은 기록으로 남아요.</p></div>
+  ${rows.length?`<div class="row" style="margin-bottom:8px"><b class="sp">${esc(cleanTitle(rows))} · 완료 ${dn}/${rows.length}</b><button class="pri" data-a="cleanXlsx">엑셀로 받기 (동방 부착용)</button><button data-a="nClean">청소 명단 공지</button><button class="ghost" data-a="nToday">오늘 당번 알림</button><button class="ghost" data-a="cleanPaste">인증 카톡 붙여넣기 → 자동 체크</button></div>
+  <div class="card"><table class="stack"><thead><tr><th>순번</th><th>날짜</th><th>청소인원</th><th>완료</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${cl.done?.[r.d]?'done':''}"><td>${i+1}</td><td>${r.d===today()?'<b>':''}${esc(mds(r.d))}${r.d===today()?' (오늘)</b>':''}</td><td>${esc(r.ids.map(i=>nm(mById(i))).join(', '))}</td><td><input type="checkbox" aria-label="완료" data-c="cleanDone" data-d="${esc(r.d)}" ${cl.done?.[r.d]?'checked':''}></td><td><button class="x" data-a="cleanEdit" data-d="${esc(r.d)}">바꾸기</button></td></tr>`).join('')}</tbody></table></div>`:''}`};
 
 /* ---------- 편집부 ---------- */
 V.edit=()=>{const s=ST();const shows=[...new Set(S.videos.map(v=>v.show))];const dates={};S.videos.forEach(v=>dates[v.show]=v.date||'');shows.sort((a,b)=>String(dates[b]).localeCompare(dates[a]));
@@ -761,19 +778,43 @@ function evForm(e={},main){form(e.id?'행사·업무 수정':main?'메인 업무
 A.presSave=()=>{const v=$('#presMemo').value;put('config','pres',{...(get('config','pres')||{}),memo:v}).then(()=>toast('저장했어요.'))};
 A.memAdd=()=>memForm();A.memEdit=d=>memForm(get('members',d.id));
 A.memBulk=()=>form('여러 명 추가',[{k:'list',l:'한 줄에 한 명 (예: 45기 홍길동)',t:'textarea'}],async o=>{let n=0;for(const l of o.list.split('\n')){const m=/^\s*(?:(\d+)\s*기[\s_]*)?(.+?)\s*$/.exec(l);if(!m||!m[2])continue;if(S.members.some(x=>x.name===m[2]))continue;await put('members',uid(),{name:m[2],gen:m[1]?+m[1]:'',status:'활동',senior:false});n++}toast(`${n}명 추가했어요.`)});
-A.cleanGen=()=>{const s=$('#cl_s').value,e=$('#cl_e').value;const days=[...document.querySelectorAll('.cl_d')].filter(c=>c.checked).map(c=>+c.value);const size=+$('#cl_n').value,mix=$('#cl_mix').checked,rest=$('#cl_rest').checked;
-  if(!s||!e||e<s)return toast('기간을 확인해주세요.');if(!days.length)return toast('요일을 하나 이상 골라주세요.');
-  let el=mem().filter(m=>m.status!=='휴학'&&!m.senior&&!(rest&&m.status==='휴동'));if(el.length<size)return toast('대상 인원이 부족해요.');
-  let order;if(mix){const a=[...el];order=[];while(a.length){order.push(a.shift());if(a.length)order.push(a.pop())}}else{order=[...el];for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}}
-  const teams=[];for(let i=0;i<order.length;i+=size)teams.push(order.slice(i,i+size).map(m=>m.id));if(teams.length>1&&teams[teams.length-1].length<size&&size>1)teams[teams.length-2].push(...teams.pop());
-  const dates=[];for(let d=s;d<=e;d=addD(d,1))if(days.includes(pd(d).getDay()))dates.push(d);
-  const rows=dates.map((d,i)=>({d,ids:teams[i%teams.length]}));
-  const go=()=>{put('config','clean',{start:s,end:e,days,size,mix,rest,rows,done:{},made:today()});if(dates.length<teams.length)toast(`날짜(${dates.length})가 팀 수(${teams.length})보다 적어 일부 팀은 이번 기간에 빠져요.`)};
-  cleanCfg().rows?.length?sure('기존 청소 명단과 완료 체크를 새 명단으로 바꿀까요?',go):go()};
+A.cleanGen=()=>{const s=$('#cl_s').value,count=Math.max(1,Math.min(40,+$('#cl_c').value||10));const days=[...document.querySelectorAll('.cl_d')].filter(c=>c.checked).map(c=>+c.value);const size=+$('#cl_n').value,mix=$('#cl_mix').checked,rest=$('#cl_rest').checked;
+  if(!s)return toast('시작일을 골라주세요.');if(!days.length)return toast('요일을 하나 이상 골라주세요.');
+  const cl0=cleanCfg();const el=mem().filter(m=>m.status!=='휴학'&&!m.senior&&!(rest&&m.status==='휴동'));if(el.length<size)return toast('대상 인원이 부족해요.');
+  const dates=cleanDates(s,days,count,holSet(cl0));const hist=cleanPast(cl0,s);const {c,last}=cleanCount(hist,semOf(dates[0]));
+  const rnd=new Map(el.map(m=>[m.id,Math.random()]));
+  const queue=[...el].sort((a,b)=>(c[a.id]||0)-(c[b.id]||0)||String(last[a.id]||'').localeCompare(String(last[b.id]||''))||rnd.get(a.id)-rnd.get(b.id));
+  const need=dates.length*size,teams=[];
+  for(let k=0;k*queue.length<need;k++){let chunk=queue.slice(0,Math.min(queue.length,need-k*queue.length));
+   if(mix){chunk.sort((a,b)=>(+a.gen||99)-(+b.gen||99)||rnd.get(a.id)-rnd.get(b.id));const o=[];let t=true;while(chunk.length){o.push(t?chunk.shift():chunk.pop());t=!t}chunk=o}
+   for(let i=0;i<chunk.length;i+=size)teams.push(chunk.slice(i,i+size).map(m=>m.id))}
+  const rows=dates.map((d,i)=>({d,ids:teams[i]||[]})).filter(r=>r.ids.length);
+  const go=()=>{put('config','clean',{...cl0,start:s,count,days,size,mix,rest,hist,rows,done:{},made:today()});toast(`${rows.length}회차 만들었어요.`)};
+  (cl0.rows||[]).some(r=>r.d>=s)?sure('시작일 이후의 기존 청소 일정과 완료 체크를 새 명단으로 바꿀까요?',go):go()};
+A.cleanSet=()=>{const cl=cleanCfg();form('공휴일·연락처',[{k:'contact',l:'청소 용품 없을 때 연락할 총무부 (비우면 직책이 총무부장인 부원)',v:cl.contact||'',ph:cleanContact({})},{k:'hol',l:'추가 공휴일·쉬는 날 (한 줄에 하나, 예: 2027-04-15)',t:'textarea',v:(cl.hol||[]).join('\n')}],o=>{const hol=o.hol.split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));put('config','clean',{...cl,contact:o.contact,hol})},{note:'2026~2027년 공휴일과 대체공휴일은 이미 들어 있어요. 시험 기간처럼 청소를 쉬는 날을 여기에 더하면 그날은 다음 날로 미뤄요.'})};
+const loadXL=()=>window.ExcelJS?Promise.resolve(window.ExcelJS):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';sc.onload=()=>ok(window.ExcelJS);sc.onerror=()=>no(new Error('엑셀 도구를 불러오지 못했어요.'));document.head.appendChild(sc)});
+A.cleanXlsx=async()=>{const cl=cleanCfg();const rows=[...cl.rows].sort((a,b)=>a.d.localeCompare(b.d));if(!rows.length)return;toast('엑셀 만드는 중…');
+  let XL;try{XL=await loadXL()}catch(e){return toast(e.message)}
+  const title=cleanTitle(rows),wb=new XL.Workbook(),ws=wb.addWorksheet(semName(semOf(rows[0].d)).replace(/\s/g,''),{pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true}});
+  ws.columns=[{width:2},{width:7},{width:16},{width:10},{width:10},{width:10},{width:10},{width:7},{width:7},{width:7}];
+  const thin={style:'thin',color:{argb:'FF7F7F7F'}},box={top:thin,left:thin,bottom:thin,right:thin},font={name:'맑은 고딕',size:11};
+  const cell=(ref,v,o={})=>{const c=ws.getCell(ref);c.value=v;c.font={...font,...(o.font||{})};c.alignment={vertical:'middle',horizontal:o.h||'center',wrapText:true};if(o.fill)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:o.fill}};return c};
+  const area=(r1,c1,r2,c2,v,o={})=>{if(r1!==r2||c1!==c2)ws.mergeCells(r1,c1,r2,c2);const c=cell(ws.getCell(r1,c1).address,v,o);for(let r=r1;r<=r2;r++)for(let k=c1;k<=c2;k++){const x=ws.getCell(r,k);if(o.border!==false)x.border=box;if(o.fill)x.fill=c.fill}return c};
+  area(2,2,3,10,title,{font:{size:16,bold:true},fill:'FFDDEBF7'});
+  cell('H5','수정일',{font:{color:{argb:'FF7F7F7F'}}});area(5,9,5,10,today(),{border:false,font:{color:{argb:'FF7F7F7F'}}});
+  [[2,2,'순번'],[3,3,'날짜'],[4,7,'청소인원'],[8,10,'출석']].forEach(([a,b,t])=>area(7,a,7,b,t,{font:{bold:true},fill:'FFF2F2F2'}));
+  const spans={1:[[4,7]],2:[[4,5],[6,7]],3:[[4,4],[5,6],[7,7]]};
+  rows.forEach((r,i)=>{const R=8+i;ws.getRow(R).height=26;area(R,2,R,2,i+1);const d=pd(r.d);area(R,3,R,3,`${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`);
+   const sp=spans[Math.min(3,Math.max(1,r.ids.length))]||spans[2];const sp2=r.ids.length<=1&&(cl.size||2)>=2?spans[2]:sp;sp2.forEach(([a,b],j)=>area(R,a,R,b,r.ids[j]?nm(mById(r.ids[j])):''));area(R,8,R,10,'')});
+  let R=8+rows.length+2;area(R,2,R+1,10,'청소 체크리스트',{font:{size:13,bold:true},fill:'FFE2EFDA'});R+=2;
+  CLEAN_LIST.forEach((t,i)=>{area(R,2,R,2,i+1);area(R,3,R,10,t,{h:'left'});ws.getRow(R).height=22;R++});R++;
+  area(R,2,R+1,10,'청소 하는 방법 및 유의사항',{font:{size:13,bold:true},fill:'FFFFF2CC'});R+=2;
+  area(R,2,R+9,10,cleanRules(cl).map((t,i)=>`${i+1}. ${t}`).join('\n'),{h:'left',font:{size:10}});
+  const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=title+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
 A.cleanEdit=d=>{const cl=clone(cleanCfg());const r=cl.rows.find(x=>x.d===d.d);const ms=mem();const opts=[['','(없음)'],...ms.map(m=>[m.id,nm(m)])];
   form(mds(d.d)+' 청소 팀',[0,1,2].map(i=>({k:'m'+i,l:(i+1)+'번째',t:'select',o:opts,v:r.ids[i]||''})).concat([{k:'nd',l:'날짜 옮기기',t:'date',v:r.d}]),o=>{r.ids=[o.m0,o.m1,o.m2].filter(Boolean);r.d=o.nd||r.d;put('config','clean',cl)})};
 A.nClean=()=>{const cl=cleanCfg();const rows=[...cl.rows].sort((a,b)=>a.d.localeCompare(b.d));
-  notice('청소 명단 공지',`🧹 동아리방 청소 명단 (${mds(rows[0].d)} ~ ${mds(rows[rows.length-1].d)}) 🧹\n\n${rows.map(r=>`${mds(r.d)} ${r.ids.map(i=>nm(mById(i))).join(', ')}`).join('\n')}\n\n명단에 적힌 팀들끼리 청소 진행해주시면 되고 동방에 명단 부착할테니 참석 여부와 청소 후 각 항목에 체크표시 부탁드립니다‼️ 청소 시간은 상의 후 자유롭게 정해주시면 되고 지정된 요일에 청소가 불가한 경우 상의 후 저에게 알려주시고 다른 요일에 청소하셔도 좋습니다☺️\n\n[양식] 청소 후 쓰레기통 비운 사진과 동아리 전체 사진을 함께 업로드 해주시고 사진과 함께 "00기 000, 00기 000 쓰레기통 비우고, 동아리방 청소 완료했습니다.\n(혹시 쓰레기 통 덜찼으면)➡️ 쓰레기통은 덜차서 비우지 않았습니다" 라고 기재해주시면 감사하겠습니다 ☺️‼️\n\n깨끗한 동아리를 위해서 모두모두 함께해주시면 좋겠어요~`)};
+  notice('청소 명단 공지',`🧹 ${cleanTitle(rows)} (${mds(rows[0].d)} ~ ${mds(rows[rows.length-1].d)}) 🧹\n\n${rows.map((r,i)=>`${i+1}. ${mds(r.d)} ${r.ids.map(i=>nm(mById(i))).join(', ')}`).join('\n')}\n\n명단에 적힌 팀들끼리 청소 진행해주시면 되고 동방에 명단 부착할테니 참석 여부와 청소 후 각 항목에 체크표시 부탁드립니다‼️ 청소 시간은 상의 후 자유롭게 정해주시면 되고 지정된 요일에 청소가 불가한 경우 상의 후 저에게 알려주시고 다른 요일에 청소하셔도 좋습니다☺️\n\n[양식] 청소 후 쓰레기통 비운 사진과 동아리 전체 사진을 함께 업로드 해주시고 사진과 함께 "00기 000, 00기 000 쓰레기통 비우고, 동아리방 청소 완료했습니다.\n(혹시 쓰레기 통 덜찼으면)➡️ 쓰레기통은 덜차서 비우지 않았습니다" 라고 기재해주시면 감사하겠습니다 ☺️‼️\n\n깨끗한 동아리를 위해서 모두모두 함께해주시면 좋겠어요~`)};
 A.nToday=()=>{const cl=cleanCfg();const r=cl.rows.find(x=>x.d>=today()&&!cl.done?.[x.d]);if(!r)return toast('남은 청소 일정이 없어요.');notice('청소 당번 알림',`🧹 ${r.d===today()?'오늘':mds(r.d)} 동방 청소 당번입니다!\n${r.ids.map(i=>'@'+nm(mById(i))).join(' ')}\n\n청소 후 쓰레기통 비운 사진 + 동아리방 전체 사진과 함께 인증 부탁드려요☺️`)};
 A.cleanPaste=()=>form('청소 인증 카톡 붙여넣기',[{k:'tx',l:'공지방 대화 (내보내기 글 그대로)',t:'textarea'}],o=>{const cl=clone(cleanCfg());let n=0;
   o.tx.split('\n').forEach(l=>{if(!/청소\s*완료|청소 했|청소했/.test(l))return;const dm=/^(\d{4})년 (\d+)월 (\d+)일/.exec(l);const when=dm?`${dm[1]}-${pad(dm[2])}-${pad(dm[3])}`:null;
