@@ -188,6 +188,7 @@ td:last-child:has(>button.x){text-align:end;white-space:nowrap}
 /* 버튼 줄 간격 통일 */
 .row{gap:8px 8px}
 .row>button,.row>.btn{white-space:nowrap}
+.row>.sp:not(:empty){flex:1 1 8em}
 /* 헤더 · 탭 */
 .brand small{display:inline-block;margin-top:2px}
 nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-inline-end:24px}
@@ -204,7 +205,7 @@ nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)
   /* 일정 줄: 휴대폰에서는 내용 한 줄, 날짜·고치기는 아래 줄 오른쪽 */
   .tl .it{grid-template-columns:22px 1fr auto;grid-template-areas:"c t t" ". d b";row-gap:6px;column-gap:10px}
   .tl .it>input{grid-area:c;align-self:start;margin-top:1px}
-  .tl .it>span:not(.chip){grid-area:t}
+  .tl .it>span:not(.chip):not(.due){grid-area:t}
   .tl .it>.chip,.tl .it>.due{grid-area:d;justify-self:start}
   .tl .it>button{grid-area:b}
   /* 카드처럼 쌓인 표: 첫 칸은 제목, 버튼 칸은 오른쪽 정렬 */
@@ -217,4 +218,5 @@ nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)
   .stack td:has(>input[type=checkbox]:only-child){width:auto}
   .row:not(:has(>.sp,>h3,>select))>button,.row:not(:has(>.sp,>h3,>select))>.btn{flex:1 1 auto}
   .row.end>button{flex:0 0 auto}
+  .row>b.sp:not(:empty){flex-basis:100%}
 }
