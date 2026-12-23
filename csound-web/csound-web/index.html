@@ -220,7 +220,7 @@ V.home=()=>{
   const mains=S.events.filter(e=>e.main&&e.date>=addD(T,-7)).sort((a,b)=>a.date.localeCompare(b.date));
   const sec=(t,l,cls)=>l.length?`<h2 class="tdh ${cls}">${t} <span>${l.length}</span></h2><div class="todos">${l.map(todoRow).join('')}</div>`:'';
   const open=S.tasks.filter(t=>!t.done);
-  return `<div class="row"><h1 class="sp">오늘 할 일</h1><button class="ghost sm" data-a="brief">📌 임원방에 이번 주 할 일 공유</button></div><p class="mute">${md(T)} · ${now.length?`바로 처리할 일 ${now.length}개`:'급한 일은 없어요'}${wk.length?`, 이번 주 ${wk.length}개`:''}</p>
+  return `<div class="row"><h1 class="sp">오늘 할 일</h1><button class="ghost sm" data-a="brief">📌 임원방에 이번 주 할 일 공유</button></div><p class="mute">${md(T)} · ${(h=>h<6?'늦은 밤이에요':h<11?'좋은 아침이에요':h<14?'점심 맛있게 드세요':h<18?'오후도 힘내요':'오늘도 수고 많았어요')(new Date().getHours())} · ${now.length?`바로 처리할 일 ${now.length}개`:'급한 일은 없어요'}${wk.length?`, 이번 주 ${wk.length}개`:''}</p>
   ${sec('지금 처리',now,'now')}${sec('이번 주',wk,'week')}
   ${!now.length&&!wk.length?'<div class="card calm"><b>이번 주에 밀린 일이 없어요.</b><p class="mute">아래 바로 쓰기에서 필요한 공지를 꺼내 쓰면 돼요.</p></div>':''}
   <h2>바로 쓰기</h2>
@@ -292,7 +292,7 @@ function stepsFor(t){return [...(PREP[t]||[]),...(t==='신입생 모집'?[]:admi
 function adminFor(t){if(t==='총회/신구대')return STEPS.meet;if(t==='학기말')return STEPS.term;let a=[...STEPS.perf];if(t==='버스킹/야외공연'||t==='신입생 소발표회')a=a.concat(STEPS.out);if(t==='학교 행사 공연')a=a.concat(STEPS.school);if(t==='외부 공연')a=a.filter(x=>x[0]!=='plan'&&x[0]!=='result');return a.sort((x,y)=>x[2]-y[2])}
 function evSteps(e){return stepsFor(e.type).filter(([k])=>!e.hide?.[k]).map(([k,l,o])=>({e,k,l:e.labels?.[k]||l,due:e.dues?.[k]||addD(e.date,o),done:!!e.done?.[k],moved:!!e.dues?.[k]})).concat((e.extra||[]).map(x=>({e,k:x.k,l:x.l,due:x.due||e.date,done:!!e.done?.[x.k],custom:true}))).sort((a,b)=>a.due.localeCompare(b.due))}
 function upcomingSteps(){return S.events.filter(e=>e.date>=addD(today(),-14)).flatMap(evSteps).filter(s=>!s.done).sort((a,b)=>a.due.localeCompare(b.due))}
-const stepRow=s=>`<label class="it ${s.done?'done':''} ${!s.done&&s.due<today()?'late':''}"><input type="checkbox" data-c="stepDone" data-id="${esc(s.e.id)}" data-k="${s.k}" ${s.done?'checked':''}><span><span class="et"><b>${esc(s.e.title)}</b> · </span>${esc(s.l)}</span><span class="due"><input type="date" aria-label="마감일" value="${esc(s.due)}" data-c="stepDue" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" ${s.custom?'data-custom="1"':''}><span class="chip ${!s.done&&s.due<today()?'bad':diff(s.due)<=7&&!s.done?'acc':''}">${s.done?'완료':dday(s.due)}</span></span>${helpOf(s.k)?`<button class="x hb" data-a="stepHelp" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}">방법</button>`:''}<button class="x" data-a="stepEdit" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" aria-label="단계 고치기">고치기</button></label>`;
+const stepRow=s=>`<label class="it ${s.done?'done':''} ${!s.done&&s.due<today()?'late':''}"><input type="checkbox" data-c="stepDone" data-id="${esc(s.e.id)}" data-k="${s.k}" ${s.done?'checked':''}><span><span class="et"><b>${esc(s.e.title)}</b> · </span>${esc(s.l)}</span><span class="due"><input type="date" aria-label="마감일" value="${esc(s.due)}" data-c="stepDue" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" ${s.custom?'data-custom="1"':''}><span class="chip ${!s.done&&s.due<today()?'bad':diff(s.due)<=7&&!s.done?'acc':''}">${s.done?'완료':dday(s.due)}</span></span><span class="bt">${helpOf(s.k)?`<button class="x hb" data-a="stepHelp" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}">방법</button>`:''}<button class="x" data-a="stepEdit" data-id="${esc(s.e.id)}" data-k="${esc(s.k)}" aria-label="단계 고치기">고치기</button></span></label>`;
 /* ---------- 인수인계 메모를 업무 단계에 연결 ----------
  * 메모(회장단 > 연락처·메모)에 적힌 연락처·대여·지원금 정보를 단계별 "방법" 창에서 꺼내 보여주고,
  * 보낼 글 초안과 명단을 만들어요. 연락처는 코드에 넣지 않고 메모에서 읽어요. */
@@ -436,7 +436,7 @@ function buyTable(list){const mx=Math.max(1,...list.map(b=>+b.price||0));const o
 function buyForm(b={},dept){form(b.id?'구매 항목 수정':'구매 항목 추가',[{k:'name',l:'품목',v:b.name},{k:'dept',l:'요청 부서',t:'select',o:DEPTS(),v:b.dept||dept||'총무부'},{k:'qty',l:'수량',t:'number',v:b.qty||1},{k:'price',l:'가격 (원, 총액)',t:'number',v:b.price||''},{k:'url',l:'구매 링크 (https://…)',v:b.url},{k:'why',l:'이유·메모',v:b.why},{k:'status',l:'상태',t:'select',o:BST,v:b.status||(dept==='기술부'?'후보':'요청')}],o=>put('buys',b.id||uid(),{...b,...o,date:b.date||today()}),b.id?{del:()=>del('buys',b.id)}:{})}
 
 /* ---------- 기술부 ---------- */
-V.tech=()=>subBar('tech',[['patch','공연 채널표'],['stage','무대 세팅 순서'],['mix','곡별 믹서 세팅'],['gear','장비'],['cand','살 것 후보']].concat(SUB.tech==='old'?[['old','예전 믹서 사용법']]:[]))+(TECH[SUB.tech]||TECH.gear)();
+V.tech=()=>subBar('tech',[['patch','공연 채널표'],['stage','세팅할 때 지킬 것'],['mix','곡별 믹서 세팅'],['gear','장비'],['cand','살 것 후보']].concat(SUB.tech==='old'?[['old','예전 믹서 사용법']]:[]))+(TECH[SUB.tech]||TECH.gear)();
 const TECH={};
 const GST=['정상','점검 필요','수리중','고장','구매 필요'];
 TECH.gear=()=>{const cats=[...new Set(S.gear.map(g=>g.cat||'기타'))].sort();
@@ -466,8 +466,8 @@ TECH.mix=()=>{
   <p style="margin-top:16px"><button class="ghost sm" data-a="sub" data-v="tech" data-k="old">노브 읽는 법 · 예전 믹서 사용법 (2024)</button></p>`;
 };
 TECH.stage=()=>{const cp=curPatch();const pc=cp?patchCables(cp.rows):null;const cabs=pc?[...pc.cables.map(c=>({type:c.type+' '+c.len,qty:c.qty})),...pc.dev]:((get('config','patch')||{}).cables||[]);const ck=getChecks();
-  const STEPS2=['STEREO OUT (L·R) → 2채널 DI 에 하나씩 연결','2채널 DI: PAD 스위치(-15dB) 누르기, 노이즈 있으면 GROUND LIFT','2채널 DI → XLR 14M 두 줄로 극장 인터페이스 패널에 연결','AUX3 → TS 모니터용 선 → 큐브 앰프 MIC/LINE 채널 (큐브는 LINE 모드, 마스터 볼륨 12시)','큐브(S1 모니터)는 피아노 채널만 AUX3 올리기','스트링 거치대 볼트 세게 조여서 고정','기타 55선은 어깨선이 안 꼬이게 꽂기','멀티탭 3개: 짧은 3구 → 콘센트(베이스 앰프, 이펙터 전원, 멀티탭 연장)','연장 멀티탭 1: S1 전원, S2 전원, 멀티탭 연장','연장 멀티탭 2: 앰프, 믹서, 큐브 앰프','블루투스 리시버(YET-R21)는 15/16 채널 ON → 빨간 똑딱이 → 슬라이더 올리기. 안 나오면 접지 부분을 살살 돌려보기'];
-  return `<h1>무대 세팅 순서</h1><p class="mute">공연 당일 이 순서대로 체크하면서 세팅해요. 챙길 케이블은 가장 가까운 공연의 채널표에서 자동으로 세요.</p>
+  const _old=['STEREO OUT (L·R) → 2채널 DI 에 하나씩 연결','2채널 DI: PAD 스위치(-15dB) 누르기, 노이즈 있으면 GROUND LIFT','2채널 DI → XLR 14M 두 줄로 극장 인터페이스 패널에 연결','AUX3 → TS 모니터용 선 → 큐브 앰프 MIC/LINE 채널 (큐브는 LINE 모드, 마스터 볼륨 12시)','큐브(S1 모니터)는 피아노 채널만 AUX3 올리기','스트링 거치대 볼트 세게 조여서 고정','기타 55선은 어깨선이 안 꼬이게 꽂기','멀티탭 3개: 짧은 3구 → 콘센트(베이스 앰프, 이펙터 전원, 멀티탭 연장)','연장 멀티탭 1: S1 전원, S2 전원, 멀티탭 연장','연장 멀티탭 2: 앰프, 믹서, 큐브 앰프','블루투스 리시버(YET-R21)는 15/16 채널 ON → 빨간 똑딱이 → 슬라이더 올리기. 안 나오면 접지 부분을 살살 돌려보기'];
+  return `<h1>세팅할 때 지킬 것</h1><p class="mute">무대 배치도와 세팅할 때 꼭 지킬 점이에요. 챙길 케이블은 가장 가까운 공연의 채널표에서 자동으로 세요.</p>
   <svg class="stage" viewBox="80 40 1000 740" role="img" aria-label="무대 배치도">
    <path class="o" d="M100 130H530M640 80H1015V600M100 130V640L250 690M1015 600L880 680"/>
    <rect class="bl" x="535" y="105" width="50" height="45"/><text x="560" y="98">앰프</text><rect class="bl" x="605" y="108" width="55" height="40"/><text x="633" y="98">믹서</text>
@@ -492,8 +492,13 @@ TECH.stage=()=>{const cp=curPatch();const pc=cp?patchCables(cp.rows):null;const 
   </svg>
   <h2>채널표${cp?' · '+esc(cp.title):''}</h2><div class="card row"><span class="sp">${cp?`ch ${groupLines(cp.rows).length}개 · 공연별 채널표 탭에서 보고 고쳐요.`:'아직 채널표가 없어요.'}</span><button class="pri" data-a="sub" data-v="tech" data-k="patch">공연별 채널표 열기</button></div>
   <h2>챙길 케이블</h2><div class="grid">${cabs.map((c,i)=>`<label class="card row"><input type="checkbox" data-c="chk" data-k="cab${i}" ${ck['cab'+i]?'checked':''}><b class="sp">${esc(c.type)}</b><span class="big" style="font-size:22px">${esc(c.qty)}개</span></label>`).join('')}</div>
-  <h2>세팅 순서 체크 <button class="sm ghost" data-a="chkReset">체크 초기화</button></h2><p class="mute">체크는 이 기기에서만 기억해요.</p>
-  <div class="card"><ol class="steps" style="padding-left:20px">${STEPS2.map((t,i)=>`<li><label><input type="checkbox" data-c="chk" data-k="st${i}" ${ck['st'+i]?'checked':''}> <span>${esc(t)}</span></label></li>`).join('')}</ol></div>`};
+  <h2>세팅할 때 지킬 것</h2>
+  <div class="g2 rules">${SETRULES.map(([t,ls])=>`<div class="card"><h3>${t}</h3><ul class="steps">${ls.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>`};
+const SETRULES=[['🔊 극장으로 소리 보내기',['STEREO OUT L·R → 2채널 DI에 하나씩','2채널 DI는 PAD(-15dB)를 누르고, 노이즈가 있으면 GROUND LIFT','2채널 DI → XLR 14M 두 줄 → 극장 인터페이스 패널']],
+ ['🎧 모니터 (큐브)',['AUX3 → TS 모니터용 선 → 큐브 MIC/LINE 채널','큐브는 LINE 모드, 마스터 볼륨 12시','큐브는 S1(피아노) 모니터용이라 피아노 채널만 AUX3를 올려요']],
+ ['🎸 악기·선',['스트링 거치대 볼트는 세게 조여서 고정','기타 55선은 어깨끈과 안 꼬이게 꽂기']],
+ ['🔌 전원 (멀티탭 3개)',['짧은 3구 → 콘센트: 베이스 앰프, 이펙터 전원, 멀티탭 연장','연장 멀티탭 1: S1, S2, 멀티탭 연장','연장 멀티탭 2: 앰프, 믹서, 큐브 앰프']],
+ ['📱 블루투스 음원 (YET-R21)',['15/16 채널 ON → 빨간 똑딱이 → 슬라이더 올리기','소리가 안 나오면 접지 부분을 살살 돌려보기']]];
 let CHK={};function getChecks(){try{CHK=JSON.parse(localStorage.getItem('csound-checks')||'{}')}catch(e){}return CHK}
 const OLD=[['Ch1','G1 (크래프터)','G2 (시그마)','10시','10시','12시','12시 30분'],['Ch2','P1','P2','10시','Off','12시','10시 30분'],['Ch3','B.M','E.M','Off','Off','12시','12시'],['Ch4','','M1','12시','12시','12시','12시'],['Ch5','','M2','12시','12시','12시','12시'],['Ch6','','M3','12시','12시','12시','11시'],['Ch7/8','','M4 등 (심벌)','Off','Off','10시','12시 30분'],['Ch9/10','','C.M','Off','12시','12시','11시']];
 TECH.old=()=>`<h1>구 믹서 사용법 (2024 문서)</h1><p class="mute">예전 기술부 메모(⚠️믹서⚠️)를 노브 그림으로 옮겼어요. 지금 믹서와 채널 구성이 다르니 원리를 익히는 용도로 보세요.</p>

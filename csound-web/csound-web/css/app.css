@@ -318,3 +318,18 @@ button.x.hb{color:var(--acc2);font-weight:700}
 .ctab-more{margin-top:10px;color:#222}.ctab-more summary{cursor:pointer;font-weight:700}
 .ctab-more ol{margin:8px 0 0;padding-left:22px;line-height:1.6}.ctab-more ol.rules{white-space:pre-line;font-size:14px}
 @media(max-width:600px){.ctab-wrap{padding:8px}.ctab th,.ctab td{padding:7px 3px;font-size:13px}.ctab caption{font-size:15px}}
+/* 단계 줄 버튼 묶음 (방법·고치기 겹침 수정) */
+.tl .it>.bt{display:flex;gap:2px;justify-self:end}
+@media(max-width:600px){.tl .it>.bt{grid-area:b}}
+.rules .steps{padding-left:18px;margin:0}.rules .steps li{margin:6px 0;line-height:1.5}
+@media(max-width:600px){.tl .it>span.bt:not(.chip):not(.due){grid-area:b;justify-self:end}}
+/* 챙길 케이블: 체크 · 이름 · 개수를 한 줄로 */
+.grid>label.card.row{flex-direction:row;align-items:center;gap:12px;padding:10px 14px}
+.grid>label.card.row>input{flex:none;margin:0}
+.grid>label.card.row .big{font-size:20px!important;margin:0}
+.grid>label.card.row{flex-wrap:nowrap}
+.grid>label.card.row>b.sp{flex:1 1 auto!important}
+@media(max-width:600px){
+  .tl .it:has(.hb){grid-template-columns:22px 1fr;grid-template-areas:"c t" ". d" ". b"}
+  .tl .it:has(.hb)>span.bt:not(.chip):not(.due){justify-self:start;margin-left:-8px}
+}
