@@ -346,7 +346,7 @@ V.pres=()=>{
    const ICON={연락처:'📞',대여:'🏛',회칙:'📜','회칙 메모':'📜',지원금:'💰'};
    return sb+`<div class="row"><h1 class="sp">연락처·인수인계 메모</h1><button class="ghost sm" data-a="memoEdit">고치기</button></div><p class="mute">여기 적힌 연락처와 규칙은 행사 단계의 "방법" 창에 필요한 순간 같이 떠요.</p>
    <div class="g2" style="margin-top:10px">${secs.map(x=>`<div class="card"><h3>${ICON[x.t]||'📌'} ${esc(x.t)}</h3><ul class="steps memo">${x.ls.map(l=>`<li>${linkify(l)}</li>`).join('')}</ul></div>`).join('')}</div>
-   ${/휴동[^\n]*안 걷/.test(tx)?`<p class="warn" style="margin-top:12px">⚠️ 메모에는 "휴동은 회비 안 걷음"이라고 되어 있는데, 지금 앱의 회비 기준은 "휴동도 걷음"(26년 4월 정리)이에요. 어느 쪽이 맞는지 정해서 메모를 고쳐주세요.</p>`:''}`}
+   ${/휴동[^\n]*안 걷/.test(tx)?`<p class="note" style="margin-top:12px">ℹ️ 회비 기준은 <b>휴학생만 빠지고 휴동도 학회비를 걷는</b> 것으로 정했어요 (12/21). 메모의 "휴동 회비 안 걷음" 줄은 예전 기준이라 "고치기"에서 지워주세요. 회비 화면은 이미 새 기준으로 계산해요.</p>`:''}`}
   if(SUB.pres==='job'){const G=(t,items,open)=>`<details class="card guide" ${open?'open':''}><summary>${t}</summary><ol class="steps">${items.map(x=>`<li>${x}</li>`).join('')}</ol></details>`;
    return sb+`<h1>회장 업무 가이드</h1><p class="mute">인수인계서와 인수인계 카톡방 내용을 상황별로 정리했어요. 필요한 상황만 열어 보세요. 행사를 추가하면 아래 단계가 마감일과 함께 자동으로 잡혀요.</p>
    <div class="guides">
