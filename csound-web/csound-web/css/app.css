@@ -306,6 +306,13 @@ dialog .steps li{margin:5px 0;line-height:1.5}
 .steps.memo{padding-left:18px}.steps.memo li{margin:6px 0;line-height:1.55}
 .steps.memo a.tel{font-weight:700;white-space:nowrap}
 button.x.hb{color:var(--acc2);font-weight:700}
+/* 편집부 카페 올리기 창 */
+.cafeup .steps{padding-left:20px}
+.cafeup .steps>li{margin:0 0 14px;line-height:1.5}
+.cafeup .steps>li>b{display:block;margin-bottom:6px}
+.cafeup .steps label.f{display:block}
+.cafeup .filepick{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;text-align:center;overflow-wrap:anywhere}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 /* 청소 명단표 (기획부 엑셀 모양) */
 .ctab-wrap{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
 .ctab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;color:#111}
